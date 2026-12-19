@@ -1,0 +1,14 @@
+# Локальное состояние, создаётся при запуске app.py (только корневая папка data/)
+/data/
+# Python-кэш
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+# Архивы и локальные сборки
+*.zip
+TeleOsintParser.exe
+# Системный мусор
+Thumbs.db
+.DS_Store

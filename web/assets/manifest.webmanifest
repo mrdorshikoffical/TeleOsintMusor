@@ -1,0 +1,14 @@
+{
+  "name": "TeleOsint Musor",
+  "short_name": "Musor",
+  "description": "Поиск мест, где в Беларуси лежит самый ценный мусор: богатые районы, свалки и редко вывозимые площадки. Гродно, Минск, Брест, Витебск, Гомель, Могилёв.",
+  "lang": "ru",
+  "start_url": "../",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#050506",
+  "theme_color": "#050506",
+  "icons": [
+    { "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

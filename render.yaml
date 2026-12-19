@@ -1,0 +1,9 @@
+# Render Blueprint: статический сайт TeleOsint Musor из папки web/.
+# Как развернуть: https://dashboard.render.com/blueprints -> New Blueprint Instance
+# -> выбрать репозиторий TeleOsintMusor (ветка main) -> Apply.
+services:
+  - type: web
+    name: teleosint-musor
+    runtime: static
+    buildCommand: "echo static site - no build step"
+    staticPublishPath: ./web
