@@ -19,7 +19,9 @@ web/data/places.js — сервер в поиске не участвует и �
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
+import math
 import mimetypes
 import os
 import socket
@@ -94,6 +96,193 @@ DEFAULT_PREFS = {
     "periods": ["all"],
     "sort": "near",
 }
+MAP_COLORS = (
+    "#ff453a", "#ff9f0a", "#ffd60a", "#a3e635", "#30d158", "#63e6e2",
+    "#64d2ff", "#0a84ff", "#5e5ce6", "#bf5af2", "#ff375f", "#ffffff",
+)
+MAP_BASES = ("dark", "light", "satellite")
+MAP_TRASH_VIEWS = ("small", "bins", "all", "none")
+DEFAULT_MAP_PREFS = {
+    "markerColor": "#ff453a",
+    "edgeColor": "#ffffff",
+    "labelColor": "#ffffff",
+    "userColor": "#0a84ff",
+    "base": "dark",
+    "showTime": True,
+    "showHeading": True,
+    "trashView": "all",
+}
+MAX_TS = 4_102_444_800_000
+
+
+def _num(value, default=0):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    try:
+        f = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(f):
+        return default
+    return int(max(0, min(f, MAX_TS)))
+
+
+def _valid_date(value):
+    if not isinstance(value, str) or len(value) != 10 or value[4] != "-" or value[7] != "-":
+        return False
+    try:
+        y, m, d = int(value[:4]), int(value[5:7]), int(value[8:10])
+    except ValueError:
+        return False
+    if y < 2000 or y > 2200:
+        return False
+    try:
+        datetime.date(y, m, d)
+    except ValueError:
+        return False
+    return True
+
+
+def _clean_map_prefs(value):
+    prefs = dict(DEFAULT_MAP_PREFS)
+    if not isinstance(value, dict):
+        return prefs
+    for key in ("markerColor", "edgeColor", "labelColor", "userColor"):
+        color = value.get(key)
+        if isinstance(color, str) and color.lower() in MAP_COLORS:
+            prefs[key] = color.lower()
+    base = value.get("base")
+    if isinstance(base, str) and base in MAP_BASES:
+        prefs["base"] = base
+    prefs["showTime"] = bool(value.get("showTime", True))
+    prefs["showHeading"] = bool(value.get("showHeading", True))
+    trash_view = value.get("trashView")
+    if isinstance(trash_view, str) and trash_view in MAP_TRASH_VIEWS:
+        prefs["trashView"] = trash_view
+    return prefs
+
+
+def _clean_maps(value, limit=200):
+    out = []
+    if not isinstance(value, list):
+        return out
+    seen = set()
+    for raw in value[:limit * 3]:
+        if len(out) >= limit:
+            break
+        if not isinstance(raw, dict):
+            continue
+        mid = raw.get("id")
+        if not isinstance(mid, str):
+            continue
+        mid = mid.strip()[:48]
+        if not mid or mid in seen:
+            continue
+        markers, m_ids = [], set()
+        rm = raw.get("markers")
+        if isinstance(rm, list):
+            for m in rm[:400]:
+                if not isinstance(m, dict):
+                    continue
+                pid = m.get("id")
+                lat, lng = m.get("lat"), m.get("lng")
+                if not isinstance(pid, str):
+                    continue
+                pid = pid.strip()[:48]
+                if not pid or pid in m_ids:
+                    continue
+                if isinstance(lat, bool) or isinstance(lng, bool):
+                    continue
+                if not isinstance(lat, (int, float)) or not isinstance(lng, (int, float)):
+                    continue
+                lat, lng = float(lat), float(lng)
+                if not (math.isfinite(lat) and math.isfinite(lng)):
+                    continue
+                if abs(lat) > 90 or abs(lng) > 180:
+                    continue
+                m_ids.add(pid)
+                markers.append({"id": pid, "lat": round(lat, 7), "lng": round(lng, 7)})
+        edges, e_ids, pairs = [], set(), set()
+        re_ = raw.get("edges")
+        if isinstance(re_, list):
+            for e in re_[:800]:
+                if not isinstance(e, dict):
+                    continue
+                eid, a, b = e.get("id"), e.get("a"), e.get("b")
+                if not isinstance(eid, str) or not isinstance(a, str) or not isinstance(b, str):
+                    continue
+                eid = eid.strip()[:48]
+                if not eid or eid in e_ids or a == b:
+                    continue
+                if a not in m_ids or b not in m_ids:
+                    continue
+                pair = (a, b) if a < b else (b, a)
+                if pair in pairs:
+                    continue
+                e_ids.add(eid)
+                pairs.add(pair)
+                edges.append({"id": eid, "a": a, "b": b})
+        labels = {}
+        rl = raw.get("labels")
+        if isinstance(rl, dict):
+            for k, v in list(rl.items())[:1200]:
+                if not isinstance(k, str) or not isinstance(v, str):
+                    continue
+                text = " ".join(v.split())[:80]
+                if not text:
+                    continue
+                if k.startswith("m:") and k[2:] in m_ids:
+                    labels[k] = text
+                elif k.startswith("e:") and k[2:] in e_ids:
+                    labels[k] = text
+        name = raw.get("name")
+        name = " ".join(name.split())[:60] if isinstance(name, str) else ""
+        if not name:
+            name = "карта"
+        created = _num(raw.get("createdAt"), 0)
+        updated = _num(raw.get("updatedAt"), created)
+        seen.add(mid)
+        out.append({
+            "id": mid, "name": name, "createdAt": created, "updatedAt": updated,
+            "markers": markers, "edges": edges, "labels": labels,
+        })
+    return out
+
+
+def _clean_plans(value, map_ids, limit=400):
+    by_map, order = {}, []
+    if not isinstance(value, list):
+        return []
+    used_ids = set()
+    for raw in value[:limit * 3]:
+        if len(by_map) >= limit:
+            break
+        if not isinstance(raw, dict):
+            continue
+        map_id, date = raw.get("mapId"), raw.get("date")
+        if not isinstance(map_id, str) or map_id not in map_ids:
+            continue
+        if not _valid_date(date):
+            continue
+        created = _num(raw.get("createdAt"), 0)
+        prev = by_map.get(map_id)
+        if prev is not None and created < prev["createdAt"]:
+            continue
+        pid = raw.get("id")
+        pid = pid.strip()[:48] if isinstance(pid, str) and pid.strip() else ("pl-" + map_id)
+        if prev is None:
+            order.append(map_id)
+        else:
+            used_ids.discard(prev["id"])
+        if pid in used_ids:
+            pid = ("pl-" + map_id)[:48]
+            n = 2
+            while pid in used_ids:
+                pid = ("pl-%s-%d" % (map_id, n))[:48]
+                n += 1
+        used_ids.add(pid)
+        by_map[map_id] = {"id": pid, "mapId": map_id, "date": date, "createdAt": created}
+    return [by_map[m] for m in order if m in by_map]
 
 
 def _str_list(value, limit=4000):
@@ -161,12 +350,17 @@ def clean_state(value, stamp=True):
         now = int(time.time() * 1000)
         for k in _str_list(raw_viewed, 6000):
             viewed[k] = now
+    maps = _clean_maps(value.get("maps"))
+    plans = _clean_plans(value.get("plans"), {m["id"] for m in maps})
     return {
         "favorites": _str_list(value.get("favorites")),
         "terrible": _str_list(value.get("terrible")),
         "interacted": _str_list(value.get("interacted")),
         "viewed": viewed,
         "prefs": _clean_prefs(value.get("prefs")),
+        "maps": maps,
+        "plans": plans,
+        "mapPrefs": _clean_map_prefs(value.get("mapPrefs")),
         "updatedAt": updated_at,
     }
 
@@ -176,9 +370,10 @@ def default_state():
     prefs["admins"] = []
     prefs["areas"] = []
     prefs["periods"] = ["all"]
+    map_prefs = dict(DEFAULT_MAP_PREFS)
     return {
         "favorites": [], "terrible": [], "interacted": [], "viewed": {},
-        "prefs": prefs, "updatedAt": 0,
+        "prefs": prefs, "maps": [], "plans": [], "mapPrefs": map_prefs, "updatedAt": 0,
     }
 
 
