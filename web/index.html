@@ -13,9 +13,20 @@
   </script>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="assets/manifest.webmanifest">
-  <link rel="preload" href="assets/fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    /* preload шрифтов только по http(s): при открытии с диска (file:) Chrome блокирует шрифты CORS-политикой и предупреждает о неиспользованном preload */
+    try {
+      if (location.protocol !== 'file:') {
+        ['unbounded-latin', 'unbounded-cyrillic', 'inter-cyrillic'].forEach(function (name) {
+          var l = document.createElement('link');
+          l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous';
+          l.href = 'assets/fonts/' + name + '.woff2';
+          document.head.appendChild(l);
+        });
+      }
+    } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="assets/leaflet/leaflet.css">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -25,6 +36,9 @@
     <!-- ============ ПОИСК ============ -->
     <section class="view view-search" id="view-search" role="tabpanel" aria-labelledby="tab-0" data-view="0">
       <button class="lite-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      <button class="map-open-btn" id="map-open-btn" type="button" data-glass="button" title="Открыть карту" aria-label="Открыть карту">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 6.4 9 4.4l6 2 5.4-2v13.2l-5.4 2-6-2-5.4 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4.4v13.2M15 6.4v13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
       <header class="hero">
         <h1 class="display hero-title">TeleOsint Musor</h1>
 
@@ -280,6 +294,188 @@
     </section>
   </main>
 
+  <!-- ============ РЕЖИМ «КАРТА» ============ -->
+  <section class="map-mode" id="map-mode" aria-label="Карта" data-tool="pan" data-page="1" hidden>
+    <!-- страница 1: карта -->
+    <div class="map-stage" id="map-stage">
+      <div class="map-canvas" id="map-canvas"></div>
+      <div class="map-shade" aria-hidden="true"></div>
+
+      <div class="map-topbar" id="map-toolbar" data-glass="tabs" role="tablist" aria-label="Инструменты карты">
+        <button class="map-tool" type="button" role="tab" data-tool="marker" aria-selected="false" aria-label="Метка" title="Метка">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2v13.6M5.2 12h13.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+        </button>
+        <button class="map-tool" type="button" role="tab" data-tool="delete" aria-selected="false" aria-label="Удалить" title="Удалить">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 7h15.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.4 7V5.2c0-.8.6-1.4 1.4-1.4h2.4c.8 0 1.4.6 1.4 1.4V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 7l.68 11.2c.07 1.15.98 1.95 2.1 1.95h5.64c1.12 0 2.03-.8 2.1-1.95L17.6 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.2 10.8v5.2M13.8 10.8v5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <button class="map-tool" type="button" role="tab" data-tool="connect" aria-selected="false" aria-label="Провести" title="Провести">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5.4" cy="18.2" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="18.6" cy="5.8" r="2.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.6 16.4 16.4 7.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1.2 4.4"/></svg>
+        </button>
+        <button class="map-tool" type="button" role="tab" data-tool="label" aria-selected="false" aria-label="Подпись" title="Подпись">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 11.4V5.6c0-1 .8-1.8 1.8-1.8h5.8c.5 0 .9.2 1.3.5l7.5 7.5c.7.7.7 1.8 0 2.5l-6.3 6.3c-.7.7-1.8.7-2.5 0l-7.5-7.5c-.1-.5-.1-.9-.1-1.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.3" cy="8.3" r="1.5" fill="currentColor"/></svg>
+        </button>
+      </div>
+
+      <div class="map-time" id="map-time" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.4V12l3.2 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span id="map-time-text"></span>
+      </div>
+
+      <div class="map-attrib" id="map-attrib" aria-hidden="true"></div>
+      <div class="map-hint" id="map-hint" role="status" aria-live="polite" hidden><span id="map-hint-text"></span></div>
+      <div class="map-label-editor" id="map-label-editor" hidden>
+        <input id="map-label-input" type="text" maxlength="80" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" spellcheck="false" placeholder="Подпись…" aria-label="Текст подписи">
+      </div>
+    </div>
+
+    <!-- страница 2: сохранённые карты -->
+    <section class="map-page" id="map-page-saved" aria-label="Мои карты" hidden>
+      <div class="map-page-inner">
+        <header class="map-page-head map-page-head-row">
+          <div class="map-page-head-text">
+            <h1 class="display map-page-title">Мои карты</h1>
+            <p class="map-page-sub" id="maps-sub">Сохранённые маршруты и метки</p>
+          </div>
+          <button class="pill-btn map-new-btn" id="map-new-btn" type="button">Новая карта</button>
+        </header>
+        <div class="saved-list" id="maps-list"></div>
+        <div class="empty map-empty" id="maps-empty" hidden></div>
+        <button class="pill-btn map-generate-btn" id="map-generate-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17.5c3.5 0 4-7 8-7s4.5 5 8 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1.2 4.6"/><circle cx="4.4" cy="17.5" r="2.3" fill="currentColor"/><path d="M18.2 12.6l2.3 2.9-3.2 1.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Сгенерировать лучший маршрут по моему положению</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- страница 3: план -->
+    <section class="map-page" id="map-page-plan" aria-label="План" hidden>
+      <div class="map-page-inner">
+        <header class="map-page-head">
+          <h1 class="display map-page-title">План</h1>
+          <p class="map-page-sub">Напоминания о сохранённых картах</p>
+        </header>
+        <div class="plan-upcoming" id="plan-upcoming"></div>
+        <div class="saved-list" id="plan-maps"></div>
+        <div class="empty map-empty" id="plan-empty" hidden></div>
+      </div>
+    </section>
+
+    <!-- страница 4: настройки -->
+    <section class="map-page" id="map-page-settings" aria-label="Настройки карты" hidden>
+      <div class="map-page-inner">
+        <header class="map-page-head">
+          <h1 class="display map-page-title">Настройки</h1>
+          <p class="map-page-sub">Цвета, карта и отображение</p>
+        </header>
+
+        <div class="set-card set-card-color" data-color-pref="markerColor">
+          <div class="set-label" id="lbl-color-marker">Метка</div>
+          <div class="swatches" role="group" aria-labelledby="lbl-color-marker"></div>
+        </div>
+        <div class="set-card set-card-color" data-color-pref="edgeColor">
+          <div class="set-label" id="lbl-color-edge">Пунктир</div>
+          <div class="swatches" role="group" aria-labelledby="lbl-color-edge"></div>
+        </div>
+        <div class="set-card set-card-color" data-color-pref="labelColor">
+          <div class="set-label" id="lbl-color-label">Подписи</div>
+          <div class="swatches" role="group" aria-labelledby="lbl-color-label"></div>
+        </div>
+        <div class="set-card set-card-color" data-color-pref="userColor">
+          <div class="set-label" id="lbl-color-user">Моё местоположение</div>
+          <div class="swatches" role="group" aria-labelledby="lbl-color-user"></div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-card-title">Тип карты</div>
+          <div class="seg" id="map-base-seg" data-glass="tabs" role="tablist" aria-label="Тип карты">
+            <button class="seg-btn" type="button" role="tab" data-base="dark" aria-selected="true">
+              <span class="seg-thumb seg-thumb-dark" aria-hidden="true"></span>
+              <span class="seg-label">Тёмная</span>
+            </button>
+            <button class="seg-btn" type="button" role="tab" data-base="light" aria-selected="false">
+              <span class="seg-thumb seg-thumb-light" aria-hidden="true"></span>
+              <span class="seg-label">Светлая</span>
+            </button>
+            <button class="seg-btn" type="button" role="tab" data-base="satellite" aria-selected="false">
+              <span class="seg-thumb seg-thumb-sat" aria-hidden="true"></span>
+              <span class="seg-label">Спутник</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="set-card">
+          <div class="set-card-title">Мусорки на карте</div>
+          <div class="trash-opts" id="map-trash-opts" role="group" aria-label="Отображение мусорок">
+            <button class="trash-opt" type="button" data-trash="small" aria-pressed="false">Показывать только маленькие мусорки</button>
+            <button class="trash-opt" type="button" data-trash="bins" aria-pressed="false">Показывать урны и мусорные ящики</button>
+            <button class="trash-opt" type="button" data-trash="all" aria-pressed="true">Показывать все мусорки</button>
+            <button class="trash-opt" type="button" data-trash="none" aria-pressed="false">Не отмечать мусорки</button>
+          </div>
+        </div>
+
+        <div class="set-card set-card-toggles">
+          <div class="set-toggle">
+            <span class="set-toggle-title" id="lbl-maptime">Показывать время полного маршрута пешком</span>
+            <label class="switch" data-glass="switch">
+              <input type="checkbox" id="sw-maptime" aria-labelledby="lbl-maptime">
+            </label>
+          </div>
+          <div class="set-toggle">
+            <span class="set-toggle-title" id="lbl-mapheading">Показывать сторону, в которую смотрит пользователь</span>
+            <label class="switch" data-glass="switch">
+              <input type="checkbox" id="sw-mapheading" aria-labelledby="lbl-mapheading">
+            </label>
+          </div>
+        </div>
+
+        <p class="set-note">Подложка карты загружается из интернета (Esri, OpenStreetMap). Метки, пунктиры, подписи и планы хранятся только на этом устройстве.</p>
+      </div>
+    </section>
+
+    <!-- кнопка выхода — поверх всех страниц режима -->
+    <button class="map-exit" id="map-exit" type="button" data-glass="button" aria-label="Выйти из карты" title="Назад">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 5.6 8.2 12l6.4 6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+
+    <!-- нижняя панель режима + строка «палец/play — Сохранить» -->
+    <div class="map-bottom" id="map-bottom">
+      <div class="map-stack">
+        <div class="map-row" id="map-row">
+          <div class="map-subbar" id="map-subbar" data-glass="tabs" role="tablist" aria-label="Режим карты">
+            <button class="map-subitem" type="button" role="tab" data-sub="pan" aria-selected="true" aria-label="Пальчик — двигать карту" title="Двигать карту">
+              <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 11.2V6.4a1.8 1.8 0 0 0-3.6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.2 10.2V4.8a1.8 1.8 0 0 0-3.6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.6 10.6V6.6a1.8 1.8 0 0 0-3.6 0v7.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.8 8.4a1.9 1.9 0 0 1 3.8 0v5.8c0 4.2-2.8 7.2-6.8 7.2h-1.4c-2.6 0-4.3-.9-5.8-2.7l-3.4-3.9a1.9 1.9 0 0 1 2.7-2.6l2.9 2.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 11.2V6.4a1.8 1.8 0 0 0-3.6 0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M14.2 10.2V4.8a1.8 1.8 0 0 0-3.6 0v2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.6 10.6V6.6a1.8 1.8 0 0 0-3.6 0v7.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.8 8.4a1.9 1.9 0 0 1 3.8 0v5.8c0 4.2-2.8 7.2-6.8 7.2h-1.4c-2.6 0-4.3-.9-5.8-2.7l-3.4-3.9a1.9 1.9 0 0 1 2.7-2.6l2.9 2.4z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="map-subitem" type="button" role="tab" data-sub="nav" aria-selected="false" aria-label="Навигация по маршруту" title="Навигация">
+              <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.6 18.2 12 8.4 18.4z" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linejoin="round"/></svg>
+              <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.4 5.4c0-.8.9-1.3 1.6-.9l9.6 6.4c.7.4.7 1.4 0 1.8l-9.6 6.4c-.7.4-1.6-.1-1.6-.9z" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <button class="map-save" id="map-save" type="button" data-glass="button">Сохранить</button>
+        </div>
+
+        <nav class="map-dock" id="map-dock" data-glass="tabs" role="tablist" aria-label="Разделы карты">
+          <button class="map-dock-item" type="button" role="tab" data-mpage="1" aria-selected="true" aria-label="Карта" title="Карта">
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 6.4 9 4.4l6 2 5.4-2v13.2l-5.4 2-6-2-5.4 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4.4v13.2M15 6.4v13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M3.6 4.9c0-.4.3-.8.7-.9l5-1.8c.2-.1.5-.1.7 0l5.3 1.8 5-1.7c.5-.2 1.1.2 1.1.8v13.5c0 .4-.3.8-.7.9l-5 1.8c-.2.1-.5.1-.7 0l-5.3-1.8-5 1.7c-.5.2-1.1-.2-1.1-.8V4.9Zm6.4-1.3v11.1l4.6 1.5V5.1L10 3.6Z" fill="currentColor"/></svg>
+          </button>
+          <button class="map-dock-item" type="button" role="tab" data-mpage="2" aria-selected="false" aria-label="Мои карты" title="Мои карты">
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.3-1 10.9-10.9a2.15 2.15 0 0 0-3.05-3.05L5.3 15.95 4 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14.4 6.8l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.2 19.9c0-.3.1-.5.2-.8l1.2-3.7L15.3 4.5a2.6 2.6 0 0 1 3.7 0l.5.5a2.6 2.6 0 0 1 0 3.7L8.7 19.5l-3.8 1.2c-.7.2-1.3 0-1.6-.4l-.1-.4ZM14.2 6.7l3.1 3.1 1.1-1.1a1.1 1.1 0 0 0 0-1.6l-.5-.5a1.1 1.1 0 0 0-1.6 0l-2.1 2.1Z" fill="currentColor"/></svg>
+          </button>
+          <button class="map-dock-item" type="button" role="tab" data-mpage="3" aria-selected="false" aria-label="План" title="План">
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.8" y="5.6" width="16.4" height="14.2" rx="3.4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4.4 10.2h15.2M8.4 3.6v3.8M15.6 3.6v3.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8.6 14h.02M12 14h.02M15.4 14h.02" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M8.4 2.4c.7 0 1.2.5 1.2 1.2v1h4.8V3.6c0-.7.5-1.2 1.2-1.2s1.2.5 1.2 1.2v1h.6a4.2 4.2 0 0 1 4.2 4.2v7.6a4.2 4.2 0 0 1-4.2 4.2H6.6a4.2 4.2 0 0 1-4.2-4.2V8.8a4.2 4.2 0 0 1 4.2-4.2h.6v-1c0-.7.5-1.2 1.2-1.2ZM4.8 9.4h14.4v.9H4.8V9.4Zm4.4 4.4a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm3.4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Zm3.4 0a1.15 1.15 0 1 0 0 2.3 1.15 1.15 0 0 0 0-2.3Z" fill="currentColor"/></svg>
+          </button>
+          <button class="map-dock-item" type="button" role="tab" data-mpage="4" aria-selected="false" aria-label="Настройки" title="Настройки">
+            <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2.6h-.44a1.9 1.9 0 0 0-1.9 1.9v.17a1.9 1.9 0 0 1-.95 1.64l-.41.24a1.9 1.9 0 0 1-1.9 0l-.14-.08a1.9 1.9 0 0 0-2.6.7l-.21.36a1.9 1.9 0 0 0 .7 2.6l.14.09a1.9 1.9 0 0 1 .95 1.63v.49a1.9 1.9 0 0 1-.95 1.65l-.14.09a1.9 1.9 0 0 0-.7 2.6l.21.36a1.9 1.9 0 0 0 2.6.7l.14-.08a1.9 1.9 0 0 1 1.9 0l.41.24a1.9 1.9 0 0 1 .95 1.64v.17a1.9 1.9 0 0 0 1.9 1.9h.44a1.9 1.9 0 0 0 1.9-1.9v-.17a1.9 1.9 0 0 1 .95-1.64l.41-.24a1.9 1.9 0 0 1 1.9 0l.14.08a1.9 1.9 0 0 0 2.6-.7l.21-.37a1.9 1.9 0 0 0-.7-2.6l-.14-.08a1.9 1.9 0 0 1-.95-1.65v-.48a1.9 1.9 0 0 1 .95-1.65l.14-.09a1.9 1.9 0 0 0 .7-2.6l-.21-.36a1.9 1.9 0 0 0-2.6-.7l-.14.08a1.9 1.9 0 0 1-1.9 0l-.41-.24a1.9 1.9 0 0 1-.95-1.64v-.17a1.9 1.9 0 0 0-1.9-1.9Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.9" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
+            <svg class="fill" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M11.78 2.6h.44a1.9 1.9 0 0 1 1.9 1.9v.17a1.9 1.9 0 0 0 .95 1.64l.41.24a1.9 1.9 0 0 0 1.9 0l.14-.08a1.9 1.9 0 0 1 2.6.7l.21.36a1.9 1.9 0 0 1-.7 2.6l-.14.09a1.9 1.9 0 0 0-.95 1.65v.48a1.9 1.9 0 0 0 .95 1.65l.14.08a1.9 1.9 0 0 1 .7 2.6l-.21.37a1.9 1.9 0 0 1-2.6.7l-.14-.08a1.9 1.9 0 0 0-1.9 0l-.41.24a1.9 1.9 0 0 0-.95 1.64v.17a1.9 1.9 0 0 1-1.9 1.9h-.44a1.9 1.9 0 0 1-1.9-1.9v-.17a1.9 1.9 0 0 0-.95-1.64l-.41-.24a1.9 1.9 0 0 0-1.9 0l-.14.08a1.9 1.9 0 0 1-2.6-.7l-.21-.36a1.9 1.9 0 0 1 .7-2.6l.14-.09a1.9 1.9 0 0 0 .95-1.65v-.49a1.9 1.9 0 0 0-.95-1.63l-.14-.09a1.9 1.9 0 0 1-.7-2.6l.21-.36a1.9 1.9 0 0 1 2.6-.7l.14.08a1.9 1.9 0 0 0 1.9 0l.41-.24a1.9 1.9 0 0 0 .95-1.64v-.17a1.9 1.9 0 0 1 1.9-1.9ZM12 9.1a2.9 2.9 0 1 0 0 5.8 2.9 2.9 0 0 0 0-5.8Z" fill="currentColor"/></svg>
+          </button>
+        </nav>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ НИЖНЯЯ ПАНЕЛЬ (liquid-glass) ============ -->
   <nav class="dock" id="dock" data-glass="tabs" role="tablist" aria-label="Разделы">
     <button class="dock-item" type="button" role="tab" id="tab-0" aria-selected="true" aria-controls="view-search" aria-label="Поиск" tabindex="0">
@@ -329,6 +525,7 @@
   </noscript>
 
   <script src="data/places.js"></script>
+  <script src="assets/leaflet/leaflet.js"></script>
   <script src="assets/liquid-glass.min.js"></script>
   <script src="app.js"></script>
 </body>
