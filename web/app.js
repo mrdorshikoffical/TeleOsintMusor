@@ -208,7 +208,7 @@
 
   // ======================= состояние =======================
   function defaultPrefs() {
-    return { favFirst: true, hideTerrible: false, onlyCity: false, lite: false, medium: false, city: 'grodno', admins: [], areas: [], periods: ['all'], sort: 'near' };
+    return { favFirst: true, hideTerrible: false, onlyCity: false, lite: false, city: 'grodno', admins: [], areas: [], periods: ['all'], sort: 'near' };
   }
   function defaultMapPrefs() {
     return {
@@ -367,7 +367,6 @@
       hideTerrible: !!p.hideTerrible,
       onlyCity: !!p.onlyCity,
       lite: !!p.lite,
-      medium: !p.lite && !!p.medium,
       city: typeof p.city === 'string' && p.city ? p.city : 'grodno',
       admins: arr(p.admins),
       areas: arr(p.areas),
@@ -433,7 +432,6 @@
     p.hideTerrible = !!p.hideTerrible;
     p.onlyCity = !!p.onlyCity;
     p.lite = !!p.lite;
-    p.medium = !p.lite && !!p.medium;
     state.mapPrefs = normalizeMapPrefs(state.mapPrefs);
     state.plans = normalizePlans(state.plans, new Set((state.maps || []).map((m) => m.id)));
   }
@@ -481,7 +479,6 @@
     els.periodInputs = $$('.period-panel input[data-period]');
     els.sortOptions = $$('.opt-sort', els.sortPanel);
     els.liteBtns = $$('.lite-btn');
-    els.mediumBtns = $$('.medium-btn');
     els.fullBtns = $$('.full-btn');
     els.modeSegs = $$('.mode-seg');
     // режим «Карта»
@@ -1656,6 +1653,15 @@
       zoomSnap: 1, wheelPxPerZoomLevel: 90, bounceAtZoomLimits: false, fadeAnimation: true
     });
     leafletMap.setView([mapUserLat(), mapUserLng()], 15, { animate: false });
+    // При повороте canvas координаты указателя/касаний пересчитываются из экранных
+    // в координаты контейнера Leaflet — так клики, колесо и pinch-zoom попадают точно.
+    const origMouseToContainer = leafletMap.mouseEventToContainerPoint.bind(leafletMap);
+    leafletMap.mouseEventToContainerPoint = function (e) {
+      if (mapRotActive() && e && typeof e.clientX === 'number') {
+        try { return clientToContainerPoint(e.clientX, e.clientY); } catch (_) {}
+      }
+      return origMouseToContainer(e);
+    };
     mapRt.layers.edges = L.layerGroup().addTo(leafletMap);
     mapRt.layers.labels = L.layerGroup().addTo(leafletMap);
     mapRt.layers.markers = L.layerGroup().addTo(leafletMap);
@@ -2157,43 +2163,87 @@
   }
 
   // ---------- поворот карты двумя пальцами ----------
-  // Leaflet 1.9 не умеет вращать карту, поэтому поворачиваем сам canvas и
-  // компенсируем поворот при переводе координат касания в lat/lng.
-  const mapRot = { deg: 0 };
-  function mapRotScale() { return Math.abs(mapRot.deg) > 0.35 ? 1.38 : 1; }
+  // Leaflet 1.9 не умеет вращать карту, поэтому поворачиваем сам canvas.
+  // Чтобы при любом угле не было чёрных углов, canvas при повороте разворачивается
+  // в квадрат со стороной, равной диагонали сцены (его вписанная окружность проходит
+  // через углы экрана), и не масштабируется — метки и тайлы остаются обычного размера.
+  // Координаты касаний пересчитываются из экранных в координаты canvas, а панорамирование
+  // одним пальцем/мышью компенсирует поворот, чтобы карта двигалась за пальцем.
+  const mapRot = { deg: 0, side: 0, enlarged: false };
+  function mapRotActive() { return Math.abs(mapRot.deg) > 0.35; }
+  function mapRotRad() { return mapRot.deg * Math.PI / 180; }
+  function syncMapDragging() {
+    if (!leafletMap) return;
+    const off = mapRotActive() || !!mapRt.drag;
+    try {
+      if (off) leafletMap.dragging.disable();
+      else leafletMap.dragging.enable();
+    } catch (_) {}
+  }
   function applyMapRotation() {
     if (!els.mapCanvas) return;
-    const on = Math.abs(mapRot.deg) > 0.35;
-    els.mapCanvas.style.transform = on
-      ? 'rotate(' + mapRot.deg.toFixed(2) + 'deg) scale(' + mapRotScale() + ')'
-      : '';
+    const on = mapRotActive();
+    const st = els.mapCanvas.style;
+    let sizeChanged = false;
+    if (on) {
+      const w = (els.mapStage && els.mapStage.clientWidth) || window.innerWidth || 1;
+      const h = (els.mapStage && els.mapStage.clientHeight) || window.innerHeight || 1;
+      const side = Math.ceil(Math.sqrt(w * w + h * h)) + 2;
+      if (!mapRot.enlarged || mapRot.side !== side) {
+        st.left = Math.round((w - side) / 2) + 'px';
+        st.top = Math.round((h - side) / 2) + 'px';
+        st.width = side + 'px';
+        st.height = side + 'px';
+        st.right = 'auto';
+        st.bottom = 'auto';
+        mapRot.side = side;
+        mapRot.enlarged = true;
+        sizeChanged = true;
+      }
+      st.transform = 'rotate(' + mapRot.deg.toFixed(2) + 'deg)';
+    } else {
+      if (mapRot.enlarged) {
+        st.left = ''; st.top = ''; st.width = ''; st.height = ''; st.right = ''; st.bottom = '';
+        mapRot.side = 0;
+        mapRot.enlarged = false;
+        sizeChanged = true;
+      }
+      st.transform = '';
+    }
     els.mapCanvas.classList.toggle('is-rotated', on);
+    if (sizeChanged && leafletMap && mapOpen && els.mapMode && !els.mapMode.hidden) {
+      try { leafletMap.invalidateSize(false); } catch (_) {}
+    }
+    syncMapDragging();
   }
   function rotationCenter() {
     const r = els.mapStage ? els.mapStage.getBoundingClientRect() : null;
     if (!r) return { x: 0, y: 0, w: 1, h: 1 };
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
   }
+  // экранные координаты → координаты контейнера Leaflet (без поворота и без масштаба)
   function clientToContainerPoint(cx, cy) {
     const c = rotationCenter();
+    const cv = els.mapCanvas;
+    const cw = (cv && cv.offsetWidth) || c.w, ch = (cv && cv.offsetHeight) || c.h;
     let vx = cx - c.x, vy = cy - c.y;
-    if (mapRot.deg) {
-      const a = -mapRot.deg * Math.PI / 180;
+    if (mapRotActive()) {
+      const a = -mapRotRad();
       const cos = Math.cos(a), sin = Math.sin(a);
       const rx = vx * cos - vy * sin;
       const ry = vx * sin + vy * cos;
       vx = rx; vy = ry;
     }
-    const s = mapRotScale();
-    return L.point(vx / s + c.w / 2, vy / s + c.h / 2);
+    return L.point(vx + cw / 2, vy + ch / 2);
   }
+  // координаты контейнера Leaflet → координаты сцены (для редактора подписи)
   function containerPointToStagePoint(p) {
     const c = rotationCenter();
-    let vx = p.x - c.w / 2, vy = p.y - c.h / 2;
-    const s = mapRotScale();
-    vx *= s; vy *= s;
-    if (mapRot.deg) {
-      const a = mapRot.deg * Math.PI / 180;
+    const cv = els.mapCanvas;
+    const cw = (cv && cv.offsetWidth) || c.w, ch = (cv && cv.offsetHeight) || c.h;
+    let vx = p.x - cw / 2, vy = p.y - ch / 2;
+    if (mapRotActive()) {
+      const a = mapRotRad();
       const cos = Math.cos(a), sin = Math.sin(a);
       const rx = vx * cos - vy * sin;
       const ry = vx * sin + vy * cos;
@@ -2201,12 +2251,60 @@
     }
     return { x: vx + c.w / 2, y: vy + c.h / 2 };
   }
+  // Панорамирование одним пальцем/мышью при повёрнутой карте: встроенный drag Leaflet
+  // двигает canvas по экранным осям (из-за поворота карта уезжает не за пальцем),
+  // поэтому при повороте он отключён, а дельту движения переводим в оси canvas.
+  const rotPan = { active: false, id: null, sx: 0, sy: 0, lx: 0, ly: 0, moved: false, accX: 0, accY: 0 };
+  function rotPanCancel() {
+    rotPan.active = false; rotPan.id = null; rotPan.moved = false;
+  }
+  function onMapPointerDown(ev) {
+    if (!mapOpen || mapPage !== 1 || !mapRotActive() || !leafletMap) return;
+    if (typeof ev.button === 'number' && ev.button !== 0) return;
+    if (mapRt.drag) return;
+    if (ev.target && ev.target.closest && ev.target.closest('.pm-icon, .pm-label, .pm-edge-hit')) return;
+    if (rotPan.active) { rotPanCancel(); return; }
+    mapRt.rotClickIgnore = 0;
+    rotPan.active = true; rotPan.id = ev.pointerId;
+    rotPan.sx = rotPan.lx = ev.clientX; rotPan.sy = rotPan.ly = ev.clientY;
+    rotPan.moved = false; rotPan.accX = 0; rotPan.accY = 0;
+  }
+  function onMapPointerMove(ev) {
+    if (!rotPan.active || ev.pointerId !== rotPan.id || !leafletMap) return;
+    if (!mapRotActive()) { rotPanCancel(); return; }
+    const dxs = ev.clientX - rotPan.lx, dys = ev.clientY - rotPan.ly;
+    if (!dxs && !dys) return;
+    if (!rotPan.moved) {
+      if (Math.hypot(ev.clientX - rotPan.sx, ev.clientY - rotPan.sy) < 5) return;
+      rotPan.moved = true;
+      mapRt.userMoved = true;
+    }
+    rotPan.lx = ev.clientX; rotPan.ly = ev.clientY;
+    if (ev.cancelable) ev.preventDefault();
+    const a = mapRotRad();
+    const cos = Math.cos(a), sin = Math.sin(a);
+    rotPan.accX += dxs * cos + dys * sin;
+    rotPan.accY += -dxs * sin + dys * cos;
+    const px = Math.round(rotPan.accX), py = Math.round(rotPan.accY);
+    if (px || py) {
+      rotPan.accX -= px; rotPan.accY -= py;
+      // panBy двигает центр карты, поэтому знак противоположен движению контента за пальцем
+      try { leafletMap.panBy([-px, -py], { animate: false }); } catch (_) {}
+    }
+  }
+  function onMapPointerUp(ev) {
+    if (!rotPan.active || (ev && ev.pointerId !== rotPan.id)) return;
+    const moved = rotPan.moved;
+    rotPanCancel();
+    if (moved) mapRt.rotClickIgnore = Date.now();
+  }
   const mapTouch = { active: false, mode: '', angle0: 0, dist0: 1, deg0: 0 };
   function touchAngle(a, b) { return Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI; }
   function touchDist(a, b) { return Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY); }
   function onMapTouchStart(ev) {
     if (!mapOpen || mapPage !== 1 || !ev.touches) { mapTouch.active = false; return; }
     if (ev.touches.length === 2) {
+      rotPanCancel();
       mapTouch.active = true; mapTouch.mode = ''; mapTouch.deg0 = mapRot.deg;
       mapTouch.angle0 = touchAngle(ev.touches[0], ev.touches[1]);
       mapTouch.dist0 = Math.max(1, touchDist(ev.touches[0], ev.touches[1]));
@@ -2289,6 +2387,11 @@
   // ---------- добавление меток, соединение пунктиром ----------
   function onMapCanvasClick(ev) {
     if (!mapOpen || mapPage !== 1) return;
+    // клик сразу после панорамирования повёрнутой карты — не ставим метку/точку
+    if (mapRt.rotClickIgnore && Date.now() - mapRt.rotClickIgnore < 400) {
+      mapRt.rotClickIgnore = 0;
+      return;
+    }
     let ll = ev && ev.latlng;
     if (mapRot.deg && ev && ev.originalEvent && leafletMap) {
       try {
@@ -2343,7 +2446,7 @@
     const drag = mapRt.drag;
     mapRt.drag = null;
     if (drag && typeof drag.cleanup === 'function') { try { drag.cleanup(); } catch (_) {} }
-    try { if (leafletMap) leafletMap.dragging.enable(); } catch (_) {}
+    syncMapDragging();
     clearPreview();
     if (cancel || !drag) return;
     if (targetId && targetId !== drag.id) {
@@ -2428,7 +2531,7 @@
       } else {
         mapRt.drag = null;
         clearPreview();
-        try { leafletMap.dragging.enable(); } catch (_) {}
+        syncMapDragging();
         handleConnectTap(drag.id);
       }
     };
@@ -2516,7 +2619,7 @@
     const anc = labelAnchor(ed.key);
     if (!anc) { cancelLabelEditor(); return; }
     const p = leafletMap.latLngToContainerPoint([anc.lat, anc.lng]);
-    const sp = mapRot.deg ? containerPointToStagePoint(p) : p;
+    const sp = mapRotActive() ? containerPointToStagePoint(p) : p;
     const w = els.mapStage.clientWidth || window.innerWidth;
     const h = els.mapStage.clientHeight || window.innerHeight;
     const below = ed.kind === 'm';
@@ -3487,20 +3590,18 @@
     } catch (_) { /* не критично для работы */ }
   }
 
-  // ======================= Full / Medium / Lite: режимы liquid-glass =======================
-  // Full — полный liquid-glass (по умолчанию); Medium и Lite снимают контроллеры
+  // ======================= Full / Lite: режимы liquid-glass =======================
+  // Full — полный liquid-glass (по умолчанию); Lite снимает контроллеры
   // библиотеки (капля и преломление панели, стеклянные переключатели) — остаётся
   // статичное оформление из styles.css. Переключатель в правом верхнем углу
-  // каждого раздела; выбор можно перетягивать пальцем между тремя капсулами.
+  // каждого раздела; выбор можно перетягивать пальцем между двумя капсулами.
   function applyLiteMode() {
     const lite = !!(state && state.prefs && state.prefs.lite);
-    const medium = !lite && !!(state && state.prefs && state.prefs.medium);
-    const full = !lite && !medium;
+    const full = !lite;
     const root = document.documentElement.classList;
     root.toggle('full', full);
     root.toggle('lite', lite);
-    root.toggle('medium', medium);
-    const glassOff = lite || medium;
+    const glassOff = lite;
     root.toggle('no-glass', glassOff || !window.LiquidGlass);
     const lg = window.LiquidGlass;
     if (lg && lg.glass) {
@@ -3519,16 +3620,11 @@
   }
   function syncLiteButtons() {
     const lite = !!(state && state.prefs && state.prefs.lite);
-    const medium = !lite && !!(state && state.prefs && state.prefs.medium);
-    const full = !lite && !medium;
+    const full = !lite;
     const liteTitle = lite ? 'Lite включён — вернуть эффекты Liquid Glass' : 'Lite — выключить эффекты Liquid Glass';
     els.liteBtns.forEach((b) => {
       b.setAttribute('aria-pressed', lite ? 'true' : 'false');
       b.title = liteTitle;
-    });
-    if (els.mediumBtns) els.mediumBtns.forEach((b) => {
-      b.setAttribute('aria-pressed', medium ? 'true' : 'false');
-      b.title = medium ? 'Medium включён — вернуть эффекты Liquid Glass' : 'Medium — без эффектов Liquid Glass';
     });
     if (els.fullBtns) els.fullBtns.forEach((b) => {
       b.setAttribute('aria-pressed', full ? 'true' : 'false');
@@ -3537,24 +3633,16 @@
   }
   function setLiteMode(on) {
     state.prefs.lite = !!on;
-    if (state.prefs.lite) state.prefs.medium = false;
-    applyLiteMode();
-    saveState();
-  }
-  function setMediumMode(on) {
-    state.prefs.medium = !!on;
-    if (state.prefs.medium) state.prefs.lite = false;
     applyLiteMode();
     saveState();
   }
   function setFullMode() {
-    if (!state.prefs.lite && !state.prefs.medium) { syncLiteButtons(); return; }
+    if (!state.prefs.lite) { syncLiteButtons(); return; }
     state.prefs.lite = false;
-    state.prefs.medium = false;
     applyLiteMode();
     saveState();
   }
-  // Перетягивание выбора между «Full», «Medium» и «Lite»: палец/мышь ведут капсулу,
+  // Перетягивание выбора между «Full» и «Lite»: палец/мышь ведут капсулу,
   // режим переключается, как только указатель оказывается над другой кнопкой.
   function wireModeSeg(seg) {
     if (!seg) return;
@@ -3567,14 +3655,12 @@
     };
     const applyBtn = (b) => {
       if (!b) return;
-      if (b.classList.contains('full-btn')) { if (state.prefs.lite || state.prefs.medium) setFullMode(); }
-      else if (b.classList.contains('medium-btn')) { if (!state.prefs.medium) setMediumMode(true); }
+      if (b.classList.contains('full-btn')) { if (state.prefs.lite) setFullMode(); }
       else if (b.classList.contains('lite-btn')) { if (!state.prefs.lite) setLiteMode(true); }
     };
     const toggleBtn = (b) => {
       if (!b) return;
       if (b.classList.contains('full-btn')) setFullMode();
-      else if (b.classList.contains('medium-btn')) setMediumMode(!state.prefs.medium);
       else setLiteMode(!state.prefs.lite);
     };
     seg.addEventListener('pointerdown', (e) => {
@@ -3723,11 +3809,17 @@
       els.mapCanvas.addEventListener('touchmove', onMapTouchMove, { passive: false, capture: true });
       els.mapCanvas.addEventListener('touchend', onMapTouchEnd, { passive: true, capture: true });
       els.mapCanvas.addEventListener('touchcancel', onMapTouchEnd, { passive: true, capture: true });
+      // панорамирование одним пальцем/мышью при повёрнутой карте
+      els.mapCanvas.addEventListener('pointerdown', onMapPointerDown);
+      window.addEventListener('pointermove', onMapPointerMove, true);
+      window.addEventListener('pointerup', onMapPointerUp, true);
+      window.addEventListener('pointercancel', onMapPointerUp, true);
     }
 
     // изменение размера окна / экранной клавиатуры
     window.addEventListener('resize', () => {
       if (!mapOpen) return;
+      if (mapRotActive()) { applyMapRotation(); return; }
       if (leafletMap) { try { leafletMap.invalidateSize(false); } catch (_) {} drawTrashLayer(); }
       positionLabelEditor();
     });

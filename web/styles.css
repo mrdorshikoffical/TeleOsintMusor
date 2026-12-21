@@ -159,8 +159,7 @@ button {
 }
 
 /* Кнопка Lite в правом верхнем углу каждого раздела: выключает/включает
-   эффекты liquid-glass. Неброская, чтобы не отвлекать от контента.
-   Те же базовые стили наследует кнопка Medium. */
+   эффекты liquid-glass. Неброская, чтобы не отвлекать от контента. */
 .lite-btn, .mode-btn {
   position: absolute;
   top: clamp(8px, 1.4vh, 14px);
@@ -187,9 +186,9 @@ button {
 .lite-btn:active, .mode-btn:active { transform: scale(.95); }
 .lite-btn[aria-pressed="true"], .mode-btn[aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: var(--text); }
 
-/* Переключатель оформления «Full | Medium | Lite» в правом верхнем углу каждого
+/* Переключатель оформления «Full | Lite» в правом верхнем углу каждого
    раздела. Сам по себе liquid-glass не использует: выбор перетягивается
-   пальцем между тремя капсулами. Full — полный liquid-glass (по умолчанию). */
+   пальцем между двумя капсулами. Full — полный liquid-glass (по умолчанию). */
 .mode-seg {
   position: absolute;
   top: clamp(8px, 1.4vh, 14px);
@@ -1084,7 +1083,7 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
   font-family: var(--font-sans);
   transform-origin: 50% 50%;
 }
-.map-canvas.is-rotated { will-change: transform; }
+.map-canvas.is-rotated { will-change: transform; touch-action: none; }
 .map-canvas.leaflet-container { background: #0b0d10; font-family: var(--font-sans); outline: none; }
 .map-mode[data-base="light"] .map-canvas,
 .map-mode[data-base="light"] .map-canvas.leaflet-container { background: #e8eaec; }
@@ -2075,7 +2074,7 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
 }
 
 /* На узких экранах верхняя панель инструментов уступает место переключателю
-   Medium/Lite: он всегда остаётся в правом верхнем углу. */
+   Full/Lite: он всегда остаётся в правом верхнем углу. */
 @media (max-width: 480px) {
   .map-topbar { top: calc(58px + env(safe-area-inset-top, 0px)); }
   .map-hint { top: calc(106px + env(safe-area-inset-top, 0px)); }

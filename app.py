@@ -90,7 +90,6 @@ DEFAULT_PREFS = {
     "hideTerrible": False,
     "onlyCity": False,
     "lite": False,
-    "medium": False,
     "city": "grodno",
     "admins": [],
     "areas": [],
@@ -358,9 +357,6 @@ def _clean_prefs(value):
     prefs["hideTerrible"] = bool(value.get("hideTerrible", False))
     prefs["onlyCity"] = bool(value.get("onlyCity", False))
     prefs["lite"] = bool(value.get("lite", False))
-    prefs["medium"] = bool(value.get("medium", False))
-    if prefs["lite"]:
-        prefs["medium"] = False
     city = value.get("city")
     if isinstance(city, str) and city:
         prefs["city"] = city[:40]
