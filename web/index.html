@@ -35,7 +35,11 @@
   <main id="views">
     <!-- ============ ПОИСК ============ -->
     <section class="view view-search" id="view-search" role="tabpanel" aria-labelledby="tab-0" data-view="0">
-      <button class="lite-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      <div class="mode-seg" role="group" aria-label="Режим оформления">
+        <button class="mode-btn full-btn" type="button" aria-pressed="true" title="Full — эффекты Liquid Glass включены">Full</button>
+        <button class="mode-btn medium-btn" type="button" aria-pressed="false" title="Medium — без эффектов Liquid Glass">Medium</button>
+        <button class="lite-btn mode-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      </div>
       <button class="map-open-btn" id="map-open-btn" type="button" data-glass="button" title="Открыть карту" aria-label="Открыть карту">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 6.4 9 4.4l6 2 5.4-2v13.2l-5.4 2-6-2-5.4 2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 4.4v13.2M15 6.4v13.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       </button>
@@ -223,7 +227,11 @@
 
     <!-- ============ ЛЮБИМЫЕ ============ -->
     <section class="view view-favorites" id="view-favorites" role="tabpanel" aria-labelledby="tab-2" data-view="2" hidden>
-      <button class="lite-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      <div class="mode-seg" role="group" aria-label="Режим оформления">
+        <button class="mode-btn full-btn" type="button" aria-pressed="true" title="Full — эффекты Liquid Glass включены">Full</button>
+        <button class="mode-btn medium-btn" type="button" aria-pressed="false" title="Medium — без эффектов Liquid Glass">Medium</button>
+        <button class="lite-btn mode-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      </div>
       <header class="page-head">
         <h1 class="display page-title">Любимые</h1>
         <p class="page-sub" id="favorites-sub">0 мест</p>
@@ -240,7 +248,11 @@
 
     <!-- ============ ПРОСМОТРЕННЫЕ ============ -->
     <section class="view view-viewed" id="view-viewed" role="tabpanel" aria-labelledby="tab-1" data-view="1" hidden>
-      <button class="lite-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      <div class="mode-seg" role="group" aria-label="Режим оформления">
+        <button class="mode-btn full-btn" type="button" aria-pressed="true" title="Full — эффекты Liquid Glass включены">Full</button>
+        <button class="mode-btn medium-btn" type="button" aria-pressed="false" title="Medium — без эффектов Liquid Glass">Medium</button>
+        <button class="lite-btn mode-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      </div>
       <header class="page-head">
         <h1 class="display page-title">Просмотренные</h1>
         <p class="page-sub" id="viewed-sub">0 мест</p>
@@ -278,7 +290,11 @@
 
     <!-- ============ УЖАСНЫЕ ============ -->
     <section class="view view-terrible" id="view-terrible" role="tabpanel" aria-labelledby="tab-3" data-view="3" hidden>
-      <button class="lite-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      <div class="mode-seg" role="group" aria-label="Режим оформления">
+        <button class="mode-btn full-btn" type="button" aria-pressed="true" title="Full — эффекты Liquid Glass включены">Full</button>
+        <button class="mode-btn medium-btn" type="button" aria-pressed="false" title="Medium — без эффектов Liquid Glass">Medium</button>
+        <button class="lite-btn mode-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+      </div>
       <header class="page-head">
         <h1 class="display page-title">Ужасные</h1>
         <p class="page-sub" id="terrible-sub">0 мест</p>
@@ -313,6 +329,9 @@
         </button>
         <button class="map-tool" type="button" role="tab" data-tool="label" aria-selected="false" aria-label="Подпись" title="Подпись">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.8 11.4V5.6c0-1 .8-1.8 1.8-1.8h5.8c.5 0 .9.2 1.3.5l7.5 7.5c.7.7.7 1.8 0 2.5l-6.3 6.3c-.7.7-1.8.7-2.5 0l-7.5-7.5c-.1-.5-.1-.9-.1-1.7Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="8.3" cy="8.3" r="1.5" fill="currentColor"/></svg>
+        </button>
+        <button class="map-tool" type="button" role="tab" data-tool="locate" aria-selected="false" aria-label="Моё положение" title="Моё положение">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2c3.5 4.3 6.1 7.4 6.1 10.5a6.1 6.1 0 1 1-12.2 0c0-3.1 2.6-6.2 6.1-10.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="14.1" r="1.85" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
         </button>
       </div>
 
@@ -350,9 +369,12 @@
     <!-- страница 3: план -->
     <section class="map-page" id="map-page-plan" aria-label="План" hidden>
       <div class="map-page-inner">
-        <header class="map-page-head">
-          <h1 class="display map-page-title">План</h1>
-          <p class="map-page-sub">Напоминания о сохранённых картах</p>
+        <header class="map-page-head map-page-head-row">
+          <div class="map-page-head-text">
+            <h1 class="display map-page-title">План</h1>
+            <p class="map-page-sub">Напоминания о сохранённых картах</p>
+          </div>
+          <button class="pill-btn map-new-btn" id="plan-add-route" type="button">Добавить маршрут</button>
         </header>
         <div class="plan-upcoming" id="plan-upcoming"></div>
         <div class="saved-list" id="plan-maps"></div>
@@ -386,6 +408,56 @@
         </div>
 
         <div class="set-card">
+          <div class="set-label" id="lbl-marker-shape">Символ метки</div>
+          <div class="seg seg-shapes" id="map-shape-seg" role="tablist" aria-label="Символ метки">
+            <button class="seg-btn" type="button" role="tab" data-shape="plus" aria-selected="true" aria-label="Плюс" title="Плюс">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.6v12.8M5.6 12h12.8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+            </button>
+            <button class="seg-btn" type="button" role="tab" data-shape="heart" aria-selected="false" aria-label="Сердце" title="Сердце">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20c-.3 0-.6-.1-.9-.3C8.4 17.8 3.4 14 3.4 9.4c0-2.7 2-4.8 4.6-4.8 1.5 0 2.9.8 3.9 2 .9-1.2 2.3-2 3.9-2 2.6 0 4.6 2.1 4.6 4.8 0 4.6-5 8.4-7.7 10.3-.3.2-.6.3-.7.3Z" fill="currentColor"/></svg>
+            </button>
+            <button class="seg-btn" type="button" role="tab" data-shape="circle" aria-selected="false" aria-label="Круг" title="Круг">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.4" fill="currentColor"/></svg>
+            </button>
+            <button class="seg-btn" type="button" role="tab" data-shape="star" aria-selected="false" aria-label="Звезда" title="Звезда">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4l2.7 5.5 6.1.9-4.4 4.3 1 6-5.4-2.9-5.4 2.9 1-6L3.2 9.8l6.1-.9z" fill="currentColor"/></svg>
+            </button>
+            <button class="seg-btn" type="button" role="tab" data-shape="bang" aria-selected="false" aria-label="Восклицательный знак" title="Восклицательный знак">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.6v8.6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="18.1" r="1.75" fill="currentColor"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="set-card set-card-glow" data-glow-pref="markerGlow">
+          <div class="set-label" id="lbl-glow-marker">Свечение метки</div>
+          <div class="glow-row">
+            <input class="glow-range" type="range" min="0" max="100" step="1" value="50" aria-labelledby="lbl-glow-marker">
+            <span class="glow-val">50%</span>
+          </div>
+        </div>
+        <div class="set-card set-card-glow" data-glow-pref="userGlow">
+          <div class="set-label" id="lbl-glow-user">Свечение местоположения</div>
+          <div class="glow-row">
+            <input class="glow-range" type="range" min="0" max="100" step="1" value="60" aria-labelledby="lbl-glow-user">
+            <span class="glow-val">60%</span>
+          </div>
+        </div>
+        <div class="set-card set-card-glow" data-glow-pref="edgeGlow">
+          <div class="set-label" id="lbl-glow-edge">Свечение пунктира</div>
+          <div class="glow-row">
+            <input class="glow-range" type="range" min="0" max="100" step="1" value="40" aria-labelledby="lbl-glow-edge">
+            <span class="glow-val">40%</span>
+          </div>
+        </div>
+        <div class="set-card set-card-glow" data-glow-pref="labelGlow">
+          <div class="set-label" id="lbl-glow-label">Свечение подписей</div>
+          <div class="glow-row">
+            <input class="glow-range" type="range" min="0" max="100" step="1" value="40" aria-labelledby="lbl-glow-label">
+            <span class="glow-val">40%</span>
+          </div>
+        </div>
+
+        <div class="set-card">
           <div class="set-card-title">Тип карты</div>
           <div class="seg" id="map-base-seg" data-glass="tabs" role="tablist" aria-label="Тип карты">
             <button class="seg-btn" type="button" role="tab" data-base="dark" aria-selected="true">
@@ -413,6 +485,42 @@
           </div>
         </div>
 
+        <div class="set-card set-card-special" data-special="el">
+          <div class="set-toggle set-toggle-special">
+            <span class="set-toggle-title" id="lbl-el">Отмечать мусорки с электроникой</span>
+            <label class="switch" data-glass="switch">
+              <input type="checkbox" id="sw-el" aria-labelledby="lbl-el">
+            </label>
+          </div>
+          <div class="special-body">
+            <div class="set-label" id="lbl-el-color">Цвет отметки</div>
+            <div class="swatches" role="group" aria-labelledby="lbl-el-color" data-color-pref="elColor"></div>
+            <div class="glow-row">
+              <input class="glow-range" type="range" min="0" max="100" step="1" value="60" data-glow="elGlow" aria-label="Свечение мусорок с электроникой">
+              <span class="glow-val">60%</span>
+            </div>
+          </div>
+          <p class="set-note">Только специальные пункты приёма электроники, а не обычные урны.</p>
+        </div>
+
+        <div class="set-card set-card-special" data-special="paper">
+          <div class="set-toggle set-toggle-special">
+            <span class="set-toggle-title" id="lbl-paper">Отмечать мусорки с макулатурой</span>
+            <label class="switch" data-glass="switch">
+              <input type="checkbox" id="sw-paper" aria-labelledby="lbl-paper">
+            </label>
+          </div>
+          <div class="special-body">
+            <div class="set-label" id="lbl-paper-color">Цвет отметки</div>
+            <div class="swatches" role="group" aria-labelledby="lbl-paper-color" data-color-pref="paperColor"></div>
+            <div class="glow-row">
+              <input class="glow-range" type="range" min="0" max="100" step="1" value="60" data-glow="paperGlow" aria-label="Свечение мусорок с макулатурой">
+              <span class="glow-val">60%</span>
+            </div>
+          </div>
+          <p class="set-note">Только пункты приёма макулатуры, а не обычные урны.</p>
+        </div>
+
         <div class="set-card set-card-toggles">
           <div class="set-toggle">
             <span class="set-toggle-title" id="lbl-maptime">Показывать время полного маршрута пешком</span>
@@ -426,6 +534,12 @@
               <input type="checkbox" id="sw-mapheading" aria-labelledby="lbl-mapheading">
             </label>
           </div>
+          <div class="set-toggle">
+            <span class="set-toggle-title" id="lbl-mapautosave">Автосохранение карты при выходе из вкладки</span>
+            <label class="switch" data-glass="switch">
+              <input type="checkbox" id="sw-mapautosave" aria-labelledby="lbl-mapautosave">
+            </label>
+          </div>
         </div>
 
         <p class="set-note">Подложка карты загружается из интернета (Esri, OpenStreetMap). Метки, пунктиры, подписи и планы хранятся только на этом устройстве.</p>
@@ -436,6 +550,13 @@
     <button class="map-exit" id="map-exit" type="button" data-glass="button" aria-label="Выйти из карты" title="Назад">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 5.6 8.2 12l6.4 6.4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
+
+    <!-- переключатель Full/Medium/Lite — всегда в правом верхнем углу, на всех страницах карты -->
+    <div class="mode-seg map-mode-seg" role="group" aria-label="Режим оформления">
+      <button class="mode-btn full-btn" type="button" aria-pressed="true" title="Full — эффекты Liquid Glass включены">Full</button>
+      <button class="mode-btn medium-btn" type="button" aria-pressed="false" title="Medium — без эффектов Liquid Glass">Medium</button>
+      <button class="lite-btn mode-btn" type="button" aria-pressed="false" title="Lite — выключить эффекты Liquid Glass">Lite</button>
+    </div>
 
     <!-- нижняя панель режима + строка «палец/play — Сохранить» -->
     <div class="map-bottom" id="map-bottom">

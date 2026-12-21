@@ -90,6 +90,7 @@ DEFAULT_PREFS = {
     "hideTerrible": False,
     "onlyCity": False,
     "lite": False,
+    "medium": False,
     "city": "grodno",
     "admins": [],
     "areas": [],
@@ -102,12 +103,25 @@ MAP_COLORS = (
 )
 MAP_BASES = ("dark", "light", "satellite")
 MAP_TRASH_VIEWS = ("small", "bins", "all", "none")
+MAP_MARKER_SHAPES = ("plus", "heart", "circle", "star", "bang")
 DEFAULT_MAP_PREFS = {
     "markerColor": "#ff453a",
     "edgeColor": "#ffffff",
     "labelColor": "#ffffff",
     "userColor": "#0a84ff",
+    "elColor": "#64d2ff",
+    "paperColor": "#a3e635",
     "base": "dark",
+    "markerShape": "plus",
+    "markerGlow": 50,
+    "userGlow": 60,
+    "edgeGlow": 40,
+    "labelGlow": 40,
+    "elOn": False,
+    "elGlow": 60,
+    "paperOn": False,
+    "paperGlow": 60,
+    "autoSave": True,
     "showTime": True,
     "showHeading": True,
     "trashView": "all",
@@ -143,19 +157,37 @@ def _valid_date(value):
     return True
 
 
+def _glow(value, default):
+    """Свечение в процентах: целое 0–100, иначе значение по умолчанию."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    try:
+        f = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return default
+    if not math.isfinite(f):
+        return default
+    return int(max(0, min(100, round(f))))
+
+
 def _clean_map_prefs(value):
     prefs = dict(DEFAULT_MAP_PREFS)
     if not isinstance(value, dict):
         return prefs
-    for key in ("markerColor", "edgeColor", "labelColor", "userColor"):
+    for key in ("markerColor", "edgeColor", "labelColor", "userColor", "elColor", "paperColor"):
         color = value.get(key)
         if isinstance(color, str) and color.lower() in MAP_COLORS:
             prefs[key] = color.lower()
     base = value.get("base")
     if isinstance(base, str) and base in MAP_BASES:
         prefs["base"] = base
-    prefs["showTime"] = bool(value.get("showTime", True))
-    prefs["showHeading"] = bool(value.get("showHeading", True))
+    shape = value.get("markerShape")
+    if isinstance(shape, str) and shape in MAP_MARKER_SHAPES:
+        prefs["markerShape"] = shape
+    for key in ("markerGlow", "userGlow", "edgeGlow", "labelGlow", "elGlow", "paperGlow"):
+        prefs[key] = _glow(value.get(key), DEFAULT_MAP_PREFS[key])
+    for key in ("showTime", "showHeading", "elOn", "paperOn", "autoSave"):
+        prefs[key] = bool(value.get(key, DEFAULT_MAP_PREFS[key]))
     trash_view = value.get("trashView")
     if isinstance(trash_view, str) and trash_view in MAP_TRASH_VIEWS:
         prefs["trashView"] = trash_view
@@ -249,6 +281,19 @@ def _clean_maps(value, limit=200):
     return out
 
 
+def _valid_time(value):
+    """Время напоминания «ЧЧ:ММ»; пустая строка, если время не задано/некорректно."""
+    if not isinstance(value, str) or len(value) != 5 or value[2] != ":":
+        return ""
+    hh, mm = value[:2], value[3:]
+    if not (hh.isdigit() and mm.isdigit()):
+        return ""
+    h, m = int(hh), int(mm)
+    if h > 23 or m > 59:
+        return ""
+    return "%02d:%02d" % (h, m)
+
+
 def _clean_plans(value, map_ids, limit=400):
     by_map, order = {}, []
     if not isinstance(value, list):
@@ -281,7 +326,10 @@ def _clean_plans(value, map_ids, limit=400):
                 pid = ("pl-%s-%d" % (map_id, n))[:48]
                 n += 1
         used_ids.add(pid)
-        by_map[map_id] = {"id": pid, "mapId": map_id, "date": date, "createdAt": created}
+        by_map[map_id] = {
+            "id": pid, "mapId": map_id, "date": date,
+            "time": _valid_time(raw.get("time")), "createdAt": created,
+        }
     return [by_map[m] for m in order if m in by_map]
 
 
@@ -310,6 +358,9 @@ def _clean_prefs(value):
     prefs["hideTerrible"] = bool(value.get("hideTerrible", False))
     prefs["onlyCity"] = bool(value.get("onlyCity", False))
     prefs["lite"] = bool(value.get("lite", False))
+    prefs["medium"] = bool(value.get("medium", False))
+    if prefs["lite"]:
+        prefs["medium"] = False
     city = value.get("city")
     if isinstance(city, str) and city:
         prefs["city"] = city[:40]

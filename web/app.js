@@ -68,6 +68,7 @@
   const MAP_COLOR_NAMES = ['Красный', 'Оранжевый', 'Жёлтый', 'Лайм', 'Зелёный', 'Мята', 'Циан', 'Синий', 'Индиго', 'Фиолетовый', 'Розовый', 'Белый'];
   const MAP_LIGHT_COLORS = { '#ffd60a': 1, '#a3e635': 1, '#63e6e2': 1, '#64d2ff': 1, '#ffffff': 1 };
   const MAP_BASES = ['dark', 'light', 'satellite'];
+  const MAP_MARKER_SHAPES = ['plus', 'heart', 'circle', 'star', 'bang'];
   // Что показывать на слое мусорок: только маленькие / урны и мусорные ящики / все / не отмечать.
   const MAP_TRASH_VIEWS = ['small', 'bins', 'all', 'none'];
   const MAP_TRASH_LABELS = {
@@ -207,10 +208,16 @@
 
   // ======================= состояние =======================
   function defaultPrefs() {
-    return { favFirst: true, hideTerrible: false, onlyCity: false, lite: false, city: 'grodno', admins: [], areas: [], periods: ['all'], sort: 'near' };
+    return { favFirst: true, hideTerrible: false, onlyCity: false, lite: false, medium: false, city: 'grodno', admins: [], areas: [], periods: ['all'], sort: 'near' };
   }
   function defaultMapPrefs() {
-    return { markerColor: '#ff453a', edgeColor: '#ffffff', labelColor: '#ffffff', userColor: '#0a84ff', base: 'dark', showTime: true, showHeading: true, trashView: 'all' };
+    return {
+      markerColor: '#ff453a', edgeColor: '#ffffff', labelColor: '#ffffff', userColor: '#0a84ff',
+      elColor: '#64d2ff', paperColor: '#a3e635', base: 'dark',
+      markerShape: 'plus', markerGlow: 50, userGlow: 60, edgeGlow: 40, labelGlow: 40,
+      elOn: false, elGlow: 60, paperOn: false, paperGlow: 60, autoSave: true,
+      showTime: true, showHeading: true, trashView: 'all'
+    };
   }
   function freshState() {
     return { favorites: [], terrible: [], interacted: [], viewed: {}, prefs: defaultPrefs(), maps: [], plans: [], mapPrefs: defaultMapPrefs(), updatedAt: 0 };
@@ -225,13 +232,21 @@
   function normalizeMapPrefs(raw) {
     const out = defaultMapPrefs();
     if (!raw || typeof raw !== 'object') return out;
-    ['markerColor', 'edgeColor', 'labelColor', 'userColor'].forEach((k) => {
+    ['markerColor', 'edgeColor', 'labelColor', 'userColor', 'elColor', 'paperColor'].forEach((k) => {
       const v = typeof raw[k] === 'string' ? raw[k].toLowerCase() : '';
       if (MAP_COLORS.indexOf(v) !== -1) out[k] = v;
     });
     if (MAP_BASES.indexOf(raw.base) !== -1) out.base = raw.base;
+    if (MAP_MARKER_SHAPES.indexOf(raw.markerShape) !== -1) out.markerShape = raw.markerShape;
+    ['markerGlow', 'userGlow', 'edgeGlow', 'labelGlow', 'elGlow', 'paperGlow'].forEach((k) => {
+      const v = raw[k];
+      if (typeof v === 'number' && isFinite(v)) out[k] = Math.max(0, Math.min(100, Math.round(v)));
+    });
     out.showTime = raw.showTime !== false;
     out.showHeading = raw.showHeading !== false;
+    out.elOn = !!raw.elOn;
+    out.paperOn = !!raw.paperOn;
+    out.autoSave = raw.autoSave !== false;
     if (MAP_TRASH_VIEWS.indexOf(raw.trashView) !== -1) out.trashView = raw.trashView;
     return out;
   }
@@ -297,6 +312,10 @@
     const dt = new Date(y, m - 1, d);
     return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
   }
+  function validPlanTime(s) {
+    if (typeof s !== 'string' || !/^\d{2}:\d{2}$/.test(s)) return false;
+    return +s.slice(0, 2) < 24 && +s.slice(3, 5) < 60;
+  }
   function normalizePlans(raw, mapIds) {
     const byMap = new Map(), order = [], usedIds = new Set();
     if (!Array.isArray(raw)) return [];
@@ -318,7 +337,7 @@
       }
       if (!prev) order.push(mapId);
       usedIds.add(pid);
-      byMap.set(mapId, { id: pid, mapId: mapId, date: r.date, createdAt: created });
+      byMap.set(mapId, { id: pid, mapId: mapId, date: r.date, time: validPlanTime(r.time) ? r.time : '', createdAt: created });
     }
     return order.map((m) => byMap.get(m)).filter(Boolean);
   }
@@ -348,6 +367,7 @@
       hideTerrible: !!p.hideTerrible,
       onlyCity: !!p.onlyCity,
       lite: !!p.lite,
+      medium: !p.lite && !!p.medium,
       city: typeof p.city === 'string' && p.city ? p.city : 'grodno',
       admins: arr(p.admins),
       areas: arr(p.areas),
@@ -413,6 +433,7 @@
     p.hideTerrible = !!p.hideTerrible;
     p.onlyCity = !!p.onlyCity;
     p.lite = !!p.lite;
+    p.medium = !p.lite && !!p.medium;
     state.mapPrefs = normalizeMapPrefs(state.mapPrefs);
     state.plans = normalizePlans(state.plans, new Set((state.maps || []).map((m) => m.id)));
   }
@@ -452,7 +473,7 @@
       'map-hint', 'map-hint-text', 'map-label-editor', 'map-label-input', 'map-page-saved', 'maps-sub', 'map-new-btn',
       'maps-list', 'maps-empty', 'map-generate-btn', 'map-page-plan', 'plan-upcoming', 'plan-maps', 'plan-empty',
       'map-page-settings', 'map-base-seg', 'map-trash-opts', 'sw-maptime', 'sw-mapheading', 'map-exit', 'map-bottom', 'map-row',
-      'map-subbar', 'map-save', 'map-dock'];
+      'map-subbar', 'map-save', 'map-dock', 'map-shape-seg', 'sw-el', 'sw-paper', 'sw-mapautosave', 'plan-add-route'];
     ids.forEach((id) => { els[camel(id)] = document.getElementById(id); });
     els.views = VIEW_IDS.map((id) => document.getElementById(id));
     // только исходные кнопки панели: библиотека liquid-glass добавляет внутрь #dock свои клоны
@@ -460,13 +481,18 @@
     els.periodInputs = $$('.period-panel input[data-period]');
     els.sortOptions = $$('.opt-sort', els.sortPanel);
     els.liteBtns = $$('.lite-btn');
+    els.mediumBtns = $$('.medium-btn');
+    els.fullBtns = $$('.full-btn');
+    els.modeSegs = $$('.mode-seg');
     // режим «Карта»
     els.mapTools = $$(':scope > .map-tool', els.mapToolbar);
     els.mapSubs = $$(':scope > .map-subitem', els.mapSubbar);
     els.mapDockItems = $$(':scope > .map-dock-item', els.mapDock);
     els.mapBaseBtns = $$(':scope > .seg-btn[data-base]', els.mapBaseSeg);
+    els.mapShapeBtns = $$(':scope > .seg-btn[data-shape]', els.mapShapeSeg);
     els.mapTrashBtns = els.mapTrashOpts ? $$('.trash-opt[data-trash]', els.mapTrashOpts) : [];
-    els.mapSwatchRows = $$('.set-card-color[data-color-pref]', els.mapPageSettings);
+    els.mapSwatchRows = $$('[data-color-pref]', els.mapPageSettings);
+    els.glowInputs = $$('.glow-range', els.mapPageSettings);
     els.mapPages = [null, null, els.mapPageSaved, els.mapPagePlan, els.mapPageSettings];
   }
 
@@ -1297,15 +1323,28 @@
   // Всё состояние карты живёт в state.maps / state.plans / state.mapPrefs (localStorage + api/state).
   // Ниже — рантайм режима: Leaflet-карта, слои, инструменты, навигатор, страницы 2–4.
   const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.4v15.2M4.4 12h15.2" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/><path class="pm-plus" d="M12 4.4v15.2M4.4 12h15.2" fill="none" stroke-width="3.8" stroke-linecap="round"/></svg>';
+  // Символ метки: сердце, круг, звезда, восклицательный знак или классический плюс.
+  const MARKER_SVGS = {
+    plus: PLUS_SVG,
+    heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pm-fill" d="M12 20.2c-.3 0-.6-.1-.9-.3C8.4 18 3.3 14.1 3.3 9.4c0-2.7 2-4.9 4.6-4.9 1.6 0 3.1.8 4.1 2.1.9-1.3 2.4-2.1 4.1-2.1 2.6 0 4.6 2.2 4.6 4.9 0 4.7-5.1 8.6-7.8 10.5-.3.2-.6.3-.9.3Z"/></svg>',
+    circle: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="pm-fill" cx="12" cy="12" r="7.6"/></svg>',
+    star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pm-fill" d="M12 3.2l2.8 5.7 6.3.9-4.6 4.4 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.8l6.3-.9z"/></svg>',
+    bang: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="pm-stroke" d="M12 4.6v8.8" stroke-width="3.2" stroke-linecap="round"/><circle class="pm-fill" cx="12" cy="18.2" r="1.85"/></svg>'
+  };
+  function markerSvg() {
+    const s = (state.mapPrefs && state.mapPrefs.markerShape) || 'plus';
+    return MARKER_SVGS[s] || PLUS_SVG;
+  }
   const MAP_IC = {
     pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4.3-1 10.9-10.9a2.15 2.15 0 0 0-3.05-3.05L5.3 15.95 4 20z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14.4 6.8l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     cal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.8" y="5.6" width="16.4" height="14.2" rx="3.4" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4.4 10.2h15.2M8.4 3.6v3.8M15.6 3.6v3.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.4 7h15.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9.4 7V5.2c0-.8.6-1.4 1.4-1.4h2.4c.8 0 1.4.6 1.4 1.4V7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6.4 7l.68 11.2c.07 1.15.98 1.95 2.1 1.95h5.64c1.12 0 2.03-.8 2.1-1.95L17.6 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.2 10.8v5.2M13.8 10.8v5.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     emptyMaps: '<svg viewBox="0 0 24 24"><path d="M3.6 6.4 9 4.4l6 2 5.4-2v13.2l-5.4 2-6-2-5.4 2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 4.4v13.2M15 6.4v13.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
     emptyPlan: '<svg viewBox="0 0 24 24"><rect x="3.8" y="5.6" width="16.4" height="14.2" rx="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.4 10.2h15.2M8.4 3.6v3.8M15.6 3.6v3.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'
   };
   const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   const MONTHS_SHORT = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-  const MAP_TOOLS = ['marker', 'delete', 'connect', 'label'];
+  const MAP_TOOLS = ['marker', 'delete', 'connect', 'label', 'locate'];
 
   let mapOpen = false;
   let mapPage = 1;
@@ -1319,7 +1358,7 @@
     userMarker: null, preview: null, connectFrom: null, drag: null, editor: null,
     ignoreView: false, ignoreTimer: 0, userMoved: false, fitted: false
   };
-  const mapUser = { active: false, watchId: null, lat: null, lng: null, heading: 0, geoHeading: null, compass: null, real: false, fixThisOpen: false, errored: false, orientHandler: null };
+  const mapUser = { active: false, watchId: null, lat: null, lng: null, heading: 0, geoHeading: null, compass: null, real: false, fixThisOpen: false, errored: false, orientHandler: null, manual: false, lastLat: null, lastLng: null };
   const nav = { active: false, phase: 'idle', startId: null, walk: [], seg: 0, approach: null, token: 0, lastPan: 0 };
 
   function mapUid(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -1430,16 +1469,24 @@
     state.mapPrefs = normalizeMapPrefs(state.mapPrefs);
     const p = state.mapPrefs;
     if (!els.mapMode) return;
+    const glowPx = (v) => (Math.max(0, Math.min(100, Number(v) || 0)) * 0.18).toFixed(1) + 'px';
     els.mapMode.style.setProperty('--pm-marker', p.markerColor);
     els.mapMode.style.setProperty('--pm-edge', p.edgeColor);
     els.mapMode.style.setProperty('--pm-label', p.labelColor);
     els.mapMode.style.setProperty('--pm-user', p.userColor);
+    els.mapMode.style.setProperty('--pm-marker-glow', glowPx(p.markerGlow));
+    els.mapMode.style.setProperty('--pm-user-glow', (10 + parseFloat(glowPx(p.userGlow))).toFixed(1) + 'px');
+    els.mapMode.style.setProperty('--pm-edge-glow', glowPx(p.edgeGlow));
+    els.mapMode.style.setProperty('--pm-label-glow', glowPx(p.labelGlow));
     els.mapMode.classList.toggle('hide-heading', !p.showHeading);
     els.mapMode.dataset.base = p.base;
-    if (mapRt.trashViewKey !== p.trashView) { mapRt.trashViewKey = p.trashView; mapRt.trashPts = null; }
+    els.mapMode.dataset.shape = p.markerShape;
+    const trashKey = trashLayerKey();
+    if (mapRt.trashViewKey !== trashKey) { mapRt.trashViewKey = trashKey; mapRt.trashPts = null; }
     if (leafletMap) {
       setBaseLayer(p.base, !!opts.forceBase);
-      renderMapEdges();
+      if (mapRt.edgeColorApplied !== p.edgeColor) { mapRt.edgeColorApplied = p.edgeColor; renderMapEdges(); }
+      if (mapRt.shapeApplied !== p.markerShape) { mapRt.shapeApplied = p.markerShape; renderMapMarkers(); }
       if (nav.active) renderNavLayer();
       if (mapRt.preview) mapRt.preview.setStyle({ color: p.edgeColor });
       if (mapOpen && mapPage === 1) drawTrashLayer();
@@ -1485,7 +1532,7 @@
     if (!els.mapSwatchRows) return;
     els.mapSwatchRows.forEach((row) => {
       const pref = row.dataset.colorPref;
-      const wrap = $('.swatches', row);
+      const wrap = row.classList.contains('swatches') ? row : $('.swatches', row);
       if (!wrap) return;
       wrap.replaceChildren();
       MAP_COLORS.forEach((color, i) => {
@@ -1503,6 +1550,21 @@
       });
     });
   }
+  function glowKeyOf(inp) {
+    if (!inp) return '';
+    if (inp.dataset && inp.dataset.glow) return inp.dataset.glow;
+    const card = inp.closest ? inp.closest('[data-glow-pref]') : null;
+    return card ? card.dataset.glowPref : '';
+  }
+  function syncGlowInput(inp, p) {
+    const key = glowKeyOf(inp);
+    if (!key) return;
+    const v = Math.max(0, Math.min(100, Math.round(Number(p[key]) || 0)));
+    if (String(inp.value) !== String(v)) inp.value = String(v);
+    inp.style.setProperty('--v', v + '%');
+    const val = inp.parentNode ? $('.glow-val', inp.parentNode) : null;
+    if (val) val.textContent = v + '%';
+  }
   function syncSettingsUI() {
     if (!els.mapPageSettings) return;
     const p = state.mapPrefs || defaultMapPrefs();
@@ -1511,6 +1573,13 @@
     });
     els.mapBaseBtns.forEach((b) => b.setAttribute('aria-selected', b.dataset.base === p.base ? 'true' : 'false'));
     setTabSel('base', MAP_BASES.indexOf(p.base));
+    if (els.mapShapeBtns) els.mapShapeBtns.forEach((b) => {
+      b.setAttribute('aria-selected', b.dataset.shape === p.markerShape ? 'true' : 'false');
+    });
+    if (els.glowInputs) els.glowInputs.forEach((inp) => syncGlowInput(inp, p));
+    $$('.set-card-special', els.mapPageSettings).forEach((card) => {
+      card.classList.toggle('is-on', card.dataset.special === 'el' ? !!p.elOn : !!p.paperOn);
+    });
     if (els.mapTrashBtns) els.mapTrashBtns.forEach((b) => {
       b.setAttribute('aria-pressed', b.dataset.trash === p.trashView ? 'true' : 'false');
     });
@@ -1518,23 +1587,38 @@
     try {
       els.swMaptime.checked = !!p.showTime;
       els.swMapheading.checked = !!p.showHeading;
+      if (els.swEl) els.swEl.checked = !!p.elOn;
+      if (els.swPaper) els.swPaper.checked = !!p.paperOn;
+      if (els.swMapautosave) els.swMapautosave.checked = p.autoSave !== false;
     } finally { syncingSwitches = false; }
     refreshGlassSwitch(els.swMaptime);
     refreshGlassSwitch(els.swMapheading);
+    refreshGlassSwitch(els.swEl);
+    refreshGlassSwitch(els.swPaper);
+    refreshGlassSwitch(els.swMapautosave);
   }
   function setMapPref(key, value) {
     const p = state.mapPrefs = normalizeMapPrefs(state.mapPrefs);
     if (key === 'base') {
       if (MAP_BASES.indexOf(value) === -1 || p.base === value) { syncSettingsUI(); return; }
       p.base = value;
-    } else if (key === 'showTime' || key === 'showHeading') {
+    } else if (key === 'showTime' || key === 'showHeading' || key === 'elOn' || key === 'paperOn' || key === 'autoSave') {
       p[key] = !!value;
     } else if (key === 'trashView') {
       if (MAP_TRASH_VIEWS.indexOf(value) === -1 || p.trashView === value) { syncSettingsUI(); return; }
       p.trashView = value;
-    } else if (key === 'markerColor' || key === 'edgeColor' || key === 'labelColor' || key === 'userColor') {
+    } else if (key === 'markerShape') {
+      if (MAP_MARKER_SHAPES.indexOf(value) === -1 || p.markerShape === value) { syncSettingsUI(); return; }
+      p.markerShape = value;
+    } else if (key === 'markerColor' || key === 'edgeColor' || key === 'labelColor' || key === 'userColor' || key === 'elColor' || key === 'paperColor') {
       if (MAP_COLORS.indexOf(value) === -1 || p[key] === value) { syncSettingsUI(); return; }
       p[key] = value;
+    } else if (/Glow$/.test(key)) {
+      const n = Number(value);
+      if (!isFinite(n)) { syncSettingsUI(); return; }
+      const v = Math.max(0, Math.min(100, Math.round(n)));
+      if (p[key] === v) { syncSettingsUI(); return; }
+      p[key] = v;
     } else return;
     saveState();
     applyMapPrefs();
@@ -1645,6 +1729,31 @@
     return trashVisibleOf(it, view);
   }
 
+  function trashLayerKey() {
+    const p = state.mapPrefs || {};
+    return [
+      p.trashView || 'all',
+      p.elOn ? 1 : 0, p.elColor || '', p.elGlow || 0,
+      p.paperOn ? 1 : 0, p.paperColor || '', p.paperGlow || 0
+    ].join('|');
+  }
+  // Спец-мусорки: только пункты приёма вторсырья с электроникой/макулатурой,
+  // обычные урны сюда не попадают.
+  function specialBinKind(it) {
+    if (!it || trashKindOf(it) !== 'recycle') return '';
+    const desc = String(it.desc || '').toLowerCase();
+    if (desc.indexOf('макулатур') !== -1) return 'paper';
+    if (desc.indexOf('электроник') !== -1) return 'el';
+    return '';
+  }
+  function hexRgba(hex, a) {
+    let h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16);
+    if (!isFinite(n) || h.length !== 6) return 'rgba(255,255,255,' + a + ')';
+    return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+  }
+
   function drawTrashLayer() {
     if (!leafletMap || !mapRt.trashCanvas || !mapOpen || mapPage !== 1) return;
     if (leafletMap._animatingZoom) return;
@@ -1661,21 +1770,23 @@
     L.DomUtil.setPosition(cv, topLeft);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    const view = (state.mapPrefs && state.mapPrefs.trashView) || 'all';
-    if (!mapRt.trashPts || mapRt.trashViewKey !== view) {
-      mapRt.trashViewKey = view;
-      const arr = [];
-      if (view !== 'none') {
-        for (const it of baseItems) {
-          const la = it && it.lat, lo = it && it.lon;
-          if (typeof la !== 'number' || typeof lo !== 'number' || !isFinite(la) || !isFinite(lo)) continue;
-          if (!trashVisibleOf(it, view)) continue;
-          arr.push([la, lo]);
-        }
+    const p = state.mapPrefs || {};
+    const view = p.trashView || 'all';
+    const key = trashLayerKey();
+    if (!mapRt.trashPts || mapRt.trashKey !== key) {
+      mapRt.trashKey = key;
+      mapRt.trashViewKey = key;
+      const arr = [], el = [], paper = [];
+      for (const it of baseItems) {
+        const la = it && it.lat, lo = it && it.lon;
+        if (typeof la !== 'number' || typeof lo !== 'number' || !isFinite(la) || !isFinite(lo)) continue;
+        if (view !== 'none' && trashVisibleOf(it, view)) arr.push([la, lo]);
+        const kind = specialBinKind(it);
+        if (kind === 'el') { if (p.elOn) el.push([la, lo]); }
+        else if (kind === 'paper') { if (p.paperOn) paper.push([la, lo]); }
       }
-      mapRt.trashPts = arr;
+      mapRt.trashPts = arr; mapRt.elPts = el; mapRt.paperPts = paper;
     }
-    if (!mapRt.trashPts.length) return;
     const z = leafletMap.getZoom();
     const b = leafletMap.getBounds();
     const hgt = b.getNorth() - b.getSouth();
@@ -1683,29 +1794,55 @@
     const slat = b.getSouth() - pad, nlat = b.getNorth() + pad;
     const wlng = b.getWest() - pad * 2, elng = b.getEast() + pad * 2;
     const r = Math.max(1.7, Math.min(6.2, 2 + (z - 13) * 0.62));
-    const haloR = r * 2.5;
-    const pts = [];
-    for (const pt of mapRt.trashPts) {
-      const la = pt[0], lo = pt[1];
-      if (la < slat || la > nlat || lo < wlng || lo > elng) continue;
-      const p = leafletMap.latLngToContainerPoint(pt);
-      if (p.x < -14 || p.y < -14 || p.x > w + 14 || p.y > h + 14) continue;
-      pts.push(p.x, p.y);
-    }
-    const n = pts.length / 2;
-    if (!n) return;
     const TAU = Math.PI * 2;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) { const x = pts[i * 2], y = pts[i * 2 + 1]; ctx.moveTo(x + haloR, y); ctx.arc(x, y, haloR, 0, TAU); }
-    ctx.fillStyle = 'rgba(255, 214, 10, 0.13)';
-    ctx.fill();
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) { const x = pts[i * 2], y = pts[i * 2 + 1]; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
-    ctx.fillStyle = '#ffd60a';
-    ctx.fill();
-    ctx.lineWidth = Math.max(1, r * 0.42);
-    ctx.strokeStyle = 'rgba(26, 20, 2, 0.86)';
-    ctx.stroke();
+    const collect = (list) => {
+      const out = [];
+      if (!list) return out;
+      for (const pt of list) {
+        const la = pt[0], lo = pt[1];
+        if (la < slat || la > nlat || lo < wlng || lo > elng) continue;
+        const pp = leafletMap.latLngToContainerPoint(pt);
+        if (pp.x < -14 || pp.y < -14 || pp.x > w + 14 || pp.y > h + 14) continue;
+        out.push(pp.x, pp.y);
+      }
+      return out;
+    };
+    const pts = collect(mapRt.trashPts);
+    const n = pts.length / 2;
+    if (n) {
+      const haloR = r * 2.5;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) { const x = pts[i * 2], y = pts[i * 2 + 1]; ctx.moveTo(x + haloR, y); ctx.arc(x, y, haloR, 0, TAU); }
+      ctx.fillStyle = 'rgba(255, 214, 10, 0.13)';
+      ctx.fill();
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) { const x = pts[i * 2], y = pts[i * 2 + 1]; ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, TAU); }
+      ctx.fillStyle = '#ffd60a';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, r * 0.42);
+      ctx.strokeStyle = 'rgba(26, 20, 2, 0.86)';
+      ctx.stroke();
+    }
+    const drawSpecial = (list, color, glow) => {
+      const sp = collect(list);
+      const sn = sp.length / 2;
+      if (!sn) return;
+      const g = Math.max(0, Math.min(100, Number(glow) || 0));
+      const gr = r * (2 + g / 100 * 3.4);
+      ctx.beginPath();
+      for (let i = 0; i < sn; i++) { const x = sp[i * 2], y = sp[i * 2 + 1]; ctx.moveTo(x + gr, y); ctx.arc(x, y, gr, 0, TAU); }
+      ctx.fillStyle = hexRgba(color, 0.1 + (g / 100) * 0.3);
+      ctx.fill();
+      ctx.beginPath();
+      for (let i = 0; i < sn; i++) { const x = sp[i * 2], y = sp[i * 2 + 1]; ctx.moveTo(x + r * 1.05, y); ctx.arc(x, y, r * 1.05, 0, TAU); }
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, r * 0.4);
+      ctx.strokeStyle = 'rgba(8, 10, 14, 0.9)';
+      ctx.stroke();
+    };
+    drawSpecial(mapRt.elPts, p.elColor || '#64d2ff', p.elGlow);
+    drawSpecial(mapRt.paperPts, p.paperColor || '#a3e635', p.paperGlow);
   }
 
   // ---------- подложка: CARTO / Esri / запасные варианты / офлайн-сетка ----------
@@ -1857,6 +1994,7 @@
   }
   function onMapPos(pos) {
     if (!mapUser.active) return;
+    if (mapUser.manual) return; // ручная точка важнее автоматической геолокации
     const c = pos && pos.coords;
     if (!c) return;
     const lat = Number(c.latitude), lng = Number(c.longitude);
@@ -1865,6 +2003,7 @@
     mapUser.real = true;
     mapUser.fixThisOpen = true;
     mapUser.lat = lat; mapUser.lng = lng;
+    mapUser.lastLat = lat; mapUser.lastLng = lng;
     if (typeof c.heading === 'number' && isFinite(c.heading)) mapUser.geoHeading = c.heading;
     applyHeading();
     updateUserLayer();
@@ -1883,7 +2022,7 @@
     mapEditor.markers.forEach((m) => {
       const icon = L.divIcon({
         className: 'pm-icon',
-        html: '<div class="pm-marker">' + PLUS_SVG + '</div>',
+        html: '<div class="pm-marker">' + markerSvg() + '</div>',
         iconSize: [34, 34], iconAnchor: [17, 17]
       });
       const mk = L.marker([m.lat, m.lng], { icon: icon, keyboard: false, bubblingMouseEvents: false, riseOnHover: true, zIndexOffset: 600 });
@@ -2017,13 +2156,154 @@
     positionLabelEditor();
   }
 
+  // ---------- поворот карты двумя пальцами ----------
+  // Leaflet 1.9 не умеет вращать карту, поэтому поворачиваем сам canvas и
+  // компенсируем поворот при переводе координат касания в lat/lng.
+  const mapRot = { deg: 0 };
+  function mapRotScale() { return Math.abs(mapRot.deg) > 0.35 ? 1.38 : 1; }
+  function applyMapRotation() {
+    if (!els.mapCanvas) return;
+    const on = Math.abs(mapRot.deg) > 0.35;
+    els.mapCanvas.style.transform = on
+      ? 'rotate(' + mapRot.deg.toFixed(2) + 'deg) scale(' + mapRotScale() + ')'
+      : '';
+    els.mapCanvas.classList.toggle('is-rotated', on);
+  }
+  function rotationCenter() {
+    const r = els.mapStage ? els.mapStage.getBoundingClientRect() : null;
+    if (!r) return { x: 0, y: 0, w: 1, h: 1 };
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+  }
+  function clientToContainerPoint(cx, cy) {
+    const c = rotationCenter();
+    let vx = cx - c.x, vy = cy - c.y;
+    if (mapRot.deg) {
+      const a = -mapRot.deg * Math.PI / 180;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const rx = vx * cos - vy * sin;
+      const ry = vx * sin + vy * cos;
+      vx = rx; vy = ry;
+    }
+    const s = mapRotScale();
+    return L.point(vx / s + c.w / 2, vy / s + c.h / 2);
+  }
+  function containerPointToStagePoint(p) {
+    const c = rotationCenter();
+    let vx = p.x - c.w / 2, vy = p.y - c.h / 2;
+    const s = mapRotScale();
+    vx *= s; vy *= s;
+    if (mapRot.deg) {
+      const a = mapRot.deg * Math.PI / 180;
+      const cos = Math.cos(a), sin = Math.sin(a);
+      const rx = vx * cos - vy * sin;
+      const ry = vx * sin + vy * cos;
+      vx = rx; vy = ry;
+    }
+    return { x: vx + c.w / 2, y: vy + c.h / 2 };
+  }
+  const mapTouch = { active: false, mode: '', angle0: 0, dist0: 1, deg0: 0 };
+  function touchAngle(a, b) { return Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI; }
+  function touchDist(a, b) { return Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY); }
+  function onMapTouchStart(ev) {
+    if (!mapOpen || mapPage !== 1 || !ev.touches) { mapTouch.active = false; return; }
+    if (ev.touches.length === 2) {
+      mapTouch.active = true; mapTouch.mode = ''; mapTouch.deg0 = mapRot.deg;
+      mapTouch.angle0 = touchAngle(ev.touches[0], ev.touches[1]);
+      mapTouch.dist0 = Math.max(1, touchDist(ev.touches[0], ev.touches[1]));
+    } else {
+      mapTouch.active = false; mapTouch.mode = '';
+    }
+  }
+  function onMapTouchMove(ev) {
+    if (!mapTouch.active || !ev.touches || ev.touches.length !== 2) return;
+    const ang = touchAngle(ev.touches[0], ev.touches[1]);
+    const dist = touchDist(ev.touches[0], ev.touches[1]);
+    let dAng = ang - mapTouch.angle0;
+    while (dAng > 180) dAng -= 360;
+    while (dAng < -180) dAng += 360;
+    const dScale = Math.abs(dist / mapTouch.dist0 - 1);
+    if (!mapTouch.mode) {
+      // крутим только «скручивание»: если пальцы в основном разъезжаются — это зум, отдаём Leaflet
+      if (Math.abs(dAng) > 6 && dScale < 0.18) mapTouch.mode = 'rotate';
+      else if (dScale > 0.1) { mapTouch.active = false; return; }
+      else return;
+    }
+    if (mapTouch.mode !== 'rotate') return;
+    if (ev.cancelable) ev.preventDefault();
+    if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+    mapRot.deg = mapTouch.deg0 + dAng;
+    applyMapRotation();
+  }
+  function onMapTouchEnd(ev) {
+    if (ev && ev.touches && ev.touches.length >= 2) return;
+    mapTouch.active = false; mapTouch.mode = '';
+  }
+  function setManualUser(lat, lng) {
+    if (!isFinite(lat) || !isFinite(lng)) return;
+    mapUser.lat = Math.round(lat * 1e7) / 1e7;
+    mapUser.lng = Math.round(lng * 1e7) / 1e7;
+    mapUser.manual = true; mapUser.real = true; mapUser.errored = false;
+    updateUserLayer();
+    updateToolHint();
+    toast('Точка вашего положения выбрана вручную');
+  }
+  // Возврат к автоматической геолокации: последняя GPS-точка подставляется сразу,
+  // а watch перезапускается, чтобы получить свежие координаты.
+  function resetUserToAuto() {
+    mapUser.manual = false;
+    mapUser.real = false;
+    mapUser.errored = false;
+    if (mapUser.lastLat != null && mapUser.lastLng != null) {
+      mapUser.lat = mapUser.lastLat; mapUser.lng = mapUser.lastLng;
+    }
+    const g = window.navigator && window.navigator.geolocation;
+    if (!g || typeof g.watchPosition !== 'function') {
+      const c = mapFallbackCenter();
+      mapUser.lat = c.lat; mapUser.lng = c.lng;
+    } else {
+      if (mapUser.watchId != null && typeof g.clearWatch === 'function') {
+        try { g.clearWatch(mapUser.watchId); } catch (_) {}
+      }
+      mapUser.watchId = null;
+      mapUser.active = true;
+      try {
+        mapUser.watchId = g.watchPosition(onMapPos, onMapGeoErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      } catch (_) { mapUser.watchId = null; }
+    }
+    updateUserLayer();
+    updateToolHint();
+    toast('Снова автоматическая геолокация');
+  }
+  // Нажатие инструментом «Моё положение» прямо по своей точке (в пределах ~24px
+  // от центра маркера) возвращает автоматическую геолокацию.
+  function isOnUserDot(ev) {
+    const oe = ev && ev.originalEvent;
+    if (!oe || typeof oe.clientX !== 'number') return false;
+    const dot = document.querySelector('.pm-user-dot');
+    if (!dot) return false;
+    const r = dot.getBoundingClientRect();
+    if (!r.width && !r.height) return false;
+    return Math.hypot(oe.clientX - (r.left + r.width / 2), oe.clientY - (r.top + r.height / 2)) <= 24;
+  }
+
   // ---------- добавление меток, соединение пунктиром ----------
   function onMapCanvasClick(ev) {
     if (!mapOpen || mapPage !== 1) return;
-    if (mapTool === 'marker' && ev && ev.latlng) {
+    let ll = ev && ev.latlng;
+    if (mapRot.deg && ev && ev.originalEvent && leafletMap) {
+      try {
+        ll = leafletMap.containerPointToLatLng(clientToContainerPoint(ev.originalEvent.clientX, ev.originalEvent.clientY));
+      } catch (_) { ll = null; }
+    }
+    if (mapTool === 'locate' && ll) {
+      if (mapUser.manual && isOnUserDot(ev)) { resetUserToAuto(); return; }
+      setManualUser(ll.lat, ll.lng);
+      return;
+    }
+    if (mapTool === 'marker' && ll) {
       if (mapRt.editor) commitLabelEditor();
       if (mapEditor.markers.length >= MAP_MARKER_LIMIT) { toast('На одной карте не больше ' + MAP_MARKER_LIMIT + ' меток'); return; }
-      const lat = Math.round(ev.latlng.lat * 1e7) / 1e7, lng = Math.round(ev.latlng.lng * 1e7) / 1e7;
+      const lat = Math.round(ll.lat * 1e7) / 1e7, lng = Math.round(ll.lng * 1e7) / 1e7;
       if (!isFinite(lat) || !isFinite(lng)) return;
       mapEditor.markers.push({ id: mapUid('m'), lat: lat, lng: lng });
       renderMapMarkers();
@@ -2117,8 +2397,7 @@
       }
       e.preventDefault();
       const a = edMarker(drag.id); if (!a) return;
-      const rect = els.mapCanvas.getBoundingClientRect();
-      const cur = leafletMap.containerPointToLatLng(L.point(e.clientX - rect.left, e.clientY - rect.top));
+      const cur = leafletMap.containerPointToLatLng(clientToContainerPoint(e.clientX, e.clientY));
       if (!mapRt.preview) {
         mapRt.preview = L.polyline([[a.lat, a.lng], [cur.lat, cur.lng]], {
           color: state.mapPrefs.edgeColor, weight: 4, opacity: 0.92, dashArray: '10 10', lineCap: 'round', interactive: false
@@ -2237,12 +2516,13 @@
     const anc = labelAnchor(ed.key);
     if (!anc) { cancelLabelEditor(); return; }
     const p = leafletMap.latLngToContainerPoint([anc.lat, anc.lng]);
+    const sp = mapRot.deg ? containerPointToStagePoint(p) : p;
     const w = els.mapStage.clientWidth || window.innerWidth;
     const h = els.mapStage.clientHeight || window.innerHeight;
     const below = ed.kind === 'm';
     const ew = els.mapLabelEditor.offsetWidth || 130;
-    const x = Math.max(ew / 2 + 6, Math.min(w - ew / 2 - 6, p.x));
-    let y = below ? p.y + 21 : p.y - 21;
+    const x = Math.max(ew / 2 + 6, Math.min(w - ew / 2 - 6, sp.x));
+    let y = below ? sp.y + 21 : sp.y - 21;
     y = Math.max(58, Math.min(h - 190, y));
     els.mapLabelEditor.style.left = Math.round(x) + 'px';
     els.mapLabelEditor.style.top = Math.round(y) + 'px';
@@ -2301,6 +2581,7 @@
     else if (mapTool === 'connect') t = mapRt.connectFrom ? 'Теперь нажмите на вторую метку' : 'Проведите от метки к метке или нажмите на две метки';
     else if (mapTool === 'delete') t = 'Нажмите на метку, пунктир или подпись, чтобы удалить';
     else if (mapTool === 'label') t = 'Нажмите на метку или пунктир, чтобы подписать';
+    else if (mapTool === 'locate') t = mapUser.manual ? 'Точка выбрана вручную · нажмите на свою точку на карте, чтобы вернуть GPS' : 'Нажмите на карту, чтобы отметить своё положение вручную';
     setHint(t);
   }
   // Смена инструмента. Любая смена (кроме старта навигации) останавливает активную навигацию.
@@ -2338,6 +2619,8 @@
   }
   function onTopToolClick(tool) {
     if (MAP_TOOLS.indexOf(tool) === -1) return;
+    // инструмент «Моё положение» помогает поменять точку; возврат к GPS —
+    // повторным нажатием на саму точку местоположения (см. onMapCanvasClick)
     setMapTool(tool);
   }
   function onSubClick(sub) {
@@ -2580,6 +2863,7 @@
   // ---------- режим «Карта»: открытие, закрытие, страницы ----------
   function setMapPage(n) {
     n = Math.max(1, Math.min(4, n | 0));
+    if (n !== mapPage && mapPage === 1) autoSaveMap();
     if (n !== 1) {
       if (mapRt.editor) commitLabelEditor();
       if (nav.active) stopNav();
@@ -2615,6 +2899,8 @@
     mapOpen = true;
     mapPage = 1;
     mapTool = 'pan';
+    mapRot.deg = 0;
+    applyMapRotation();
     mapEditor = blankEditor();
     mapRt.connectFrom = null; mapRt.userMoved = false; mapRt.fitted = false;
     document.body.classList.add('map-open');
@@ -2647,11 +2933,14 @@
     if (mapRt.editor) commitLabelEditor();
     if (nav.active) endNavInternal();
     stopConnectDrag();
+    if (mapPage === 1) autoSaveMap();
     stopMapGeo();
     hideToast();
     mapOpen = false;
     document.body.classList.remove('map-open');
     els.mapMode.hidden = true;
+    mapRot.deg = 0;
+    applyMapRotation();
     setHint('');
     clearPreview();
   }
@@ -2713,6 +3002,41 @@
     toast('Карта сохранена в «Мои карты»');
     setMapPage(2);
   }
+  function editorSignature() { return JSON.stringify(editorSnapshot()); }
+  function storedMapSignature(sm) {
+    if (!sm) return '';
+    return JSON.stringify({
+      markers: (sm.markers || []).map((m) => ({ id: m.id, lat: m.lat, lng: m.lng })),
+      edges: (sm.edges || []).map((e) => ({ id: e.id, a: e.a, b: e.b })),
+      labels: sm.labels || {}
+    });
+  }
+  // Автосохранение при выходе из вкладки карты: сохраняем только если есть
+  // изменения и включён тумблер «Автосохранение карты при выходе».
+  function autoSaveMap() {
+    if (!mapOpen) return false;
+    if (!state.mapPrefs || state.mapPrefs.autoSave === false) return false;
+    if (!mapEditor.markers.length) return false;
+    if (mapRt.editor) commitLabelEditor();
+    const sig = editorSignature();
+    const sm = mapEditor.id ? state.maps.find((m) => m.id === mapEditor.id) : null;
+    if (sm && storedMapSignature(sm) === sig) return false;
+    const snap = editorSnapshot();
+    const now = Date.now();
+    if (sm) {
+      sm.markers = snap.markers; sm.edges = snap.edges; sm.labels = snap.labels; sm.updatedAt = now;
+    } else {
+      let id = mapUid('map');
+      while (state.maps.some((m) => m.id === id)) id = mapUid('map');
+      const nm = { id: id, name: autoMapName(), createdAt: now, updatedAt: now, markers: snap.markers, edges: snap.edges, labels: snap.labels };
+      state.maps.push(nm);
+      mapEditor.id = nm.id;
+      mapEditor.name = nm.name;
+    }
+    saveState();
+    toast('Карта автосохранена');
+    return true;
+  }
   function hideMapPages() {
     mapPage = 1;
     if (els.mapMode) els.mapMode.dataset.page = '1';
@@ -2749,6 +3073,7 @@
     if (nav.active) endNavInternal();
     stopConnectDrag();
     closeRename();
+    if (mapPage === 1) autoSaveMap();
     const wasPage = mapPage;
     mapEditor = blankEditor();
     mapRt.connectFrom = null;
@@ -2914,7 +3239,7 @@
         pr.className = 'saved-map-plan' + (diff < 0 ? ' is-overdue' : diff === 0 ? ' is-today' : '');
         pr.innerHTML = MAP_IC.cal;
         const sp = document.createElement('span');
-        sp.textContent = 'Напоминание: ' + formatPlanDate(pl.date) + (diff === 0 ? ' · сегодня' : diff === 1 ? ' · завтра' : diff < 0 ? ' · просрочено' : '');
+        sp.textContent = 'Напоминание: ' + formatPlanDate(pl.date) + (pl.time ? ' · ' + pl.time : '') + (diff === 0 ? ' · сегодня' : diff === 1 ? ' · завтра' : diff < 0 ? ' · просрочено' : '');
         pr.appendChild(sp);
         main.appendChild(pr);
       }
@@ -2922,7 +3247,11 @@
       edit.type = 'button'; edit.className = 'saved-map-edit'; edit.dataset.act = 'rename';
       edit.setAttribute('aria-label', 'Переименовать карту ' + m.name); edit.title = 'Переименовать';
       edit.innerHTML = MAP_IC.pencil;
-      card.append(main, edit);
+      const del = document.createElement('button');
+      del.type = 'button'; del.className = 'saved-map-edit saved-map-del'; del.dataset.act = 'delete';
+      del.setAttribute('aria-label', 'Удалить карту ' + m.name); del.title = 'Удалить';
+      del.innerHTML = MAP_IC.trash;
+      card.append(main, edit, del);
       frag.appendChild(card);
     });
     els.mapsList.appendChild(frag);
@@ -2933,6 +3262,30 @@
     r.done = true; mapRt.renaming = null;
     if (r.form && r.form.parentNode) r.form.parentNode.removeChild(r.form);
     if (r.card) r.card.classList.remove('is-editing');
+  }
+  function deleteSavedMap(id) {
+    const idx = state.maps.findIndex((m) => m.id === id);
+    if (idx < 0) return;
+    if (mapRt.renaming) closeRename();
+    const removed = state.maps[idx];
+    const removedPlans = state.plans.filter((p) => p.mapId === id);
+    state.maps.splice(idx, 1);
+    state.plans = state.plans.filter((p) => p.mapId !== id);
+    if (mapEditor.id === id) mapEditor.id = null;
+    saveState();
+    renderSavedMaps();
+    if (mapPage === 3) renderPlanPage();
+    toast('Карта «' + removed.name + '» удалена', {
+      actionLabel: 'Отменить',
+      onAction: () => {
+        if (!state.maps.some((m) => m.id === removed.id)) state.maps.splice(Math.min(idx, state.maps.length), 0, removed);
+        removedPlans.forEach((p) => { if (!state.plans.some((x) => x.mapId === p.mapId)) state.plans.push(p); });
+        saveState();
+        renderSavedMaps();
+        if (mapPage === 3) renderPlanPage();
+        toast('Карта восстановлена');
+      }
+    });
   }
   function startRenameMap(card) {
     if (!card || card.classList.contains('is-editing')) return;
@@ -3017,7 +3370,8 @@
         badge.append(day, mon);
         const info = document.createElement('div'); info.className = 'plan-info';
         const nm = document.createElement('div'); nm.className = 'plan-name'; nm.textContent = m.name;
-        const when = document.createElement('div'); when.className = 'plan-when'; when.textContent = formatPlanDate(p.date) + ' · ' + planRelative(p.date);
+        const when = document.createElement('div'); when.className = 'plan-when';
+        when.textContent = formatPlanDate(p.date) + (p.time ? ' · ' + p.time : '') + ' · ' + planRelative(p.date);
         info.append(nm, when);
         card.append(badge, info);
         els.planUpcoming.appendChild(card);
@@ -3030,13 +3384,22 @@
       const info = document.createElement('div'); info.className = 'plan-map-info';
       const nm = document.createElement('div'); nm.className = 'plan-map-name'; nm.textContent = m.name;
       const note = document.createElement('div'); note.className = 'plan-map-note' + (pl ? ' has-plan' : '');
-      note.textContent = pl ? 'Напоминание: ' + formatPlanDate(pl.date) + ' · ' + planRelative(pl.date) : 'Без напоминания';
+      note.textContent = pl
+        ? 'Напоминание: ' + formatPlanDate(pl.date) + (pl.time ? ' · ' + pl.time : '') + ' · ' + planRelative(pl.date)
+        : 'Без напоминания';
       info.append(nm, note);
+      const inputs = document.createElement('div'); inputs.className = 'plan-when-inputs';
       const inp = document.createElement('input');
       inp.type = 'date'; inp.className = 'plan-date'; inp.dataset.mapId = m.id;
       inp.value = pl ? pl.date : '';
       inp.setAttribute('aria-label', 'Дата напоминания для карты ' + m.name);
-      row.append(info, inp);
+      const tinp = document.createElement('input');
+      tinp.type = 'time'; tinp.className = 'plan-time'; tinp.dataset.mapId = m.id;
+      tinp.value = pl && pl.time ? pl.time : '';
+      tinp.disabled = !pl;
+      tinp.setAttribute('aria-label', 'Время напоминания для карты ' + m.name);
+      inputs.append(inp, tinp);
+      row.append(info, inputs);
       frag.appendChild(row);
     });
     els.planMaps.appendChild(frag);
@@ -3056,10 +3419,19 @@
       if (cur.date !== dateStr) { cur.date = dateStr; cur.createdAt = Date.now(); saveState(); }
       else { renderPlanPage(); return; }
     } else {
-      state.plans.push({ id: mapUid('pl'), mapId: mapId, date: dateStr, createdAt: Date.now() });
+      state.plans.push({ id: mapUid('pl'), mapId: mapId, date: dateStr, time: '', createdAt: Date.now() });
       saveState();
     }
     toast('Напоминание: ' + formatPlanDate(dateStr));
+    renderPlanPage(); renderSavedMaps();
+  }
+  function setPlanTimeForMap(mapId, timeStr) {
+    const cur = planById(mapId);
+    if (!cur) { renderPlanPage(); return; }
+    const t = validPlanTime(timeStr) ? timeStr : '';
+    if ((cur.time || '') === t) { renderPlanPage(); return; }
+    cur.time = t; cur.createdAt = Date.now();
+    saveState();
     renderPlanPage(); renderSavedMaps();
   }
 
@@ -3115,18 +3487,26 @@
     } catch (_) { /* не критично для работы */ }
   }
 
-  // ======================= Lite: выключение эффектов liquid-glass =======================
-  // Кнопка Lite в правом верхнем углу каждого раздела снимает контроллеры библиотеки
-  // (капля и преломление панели, стеклянные переключатели) — остаётся статичное
-  // оформление из styles.css. Повторное нажатие создаёт контроллеры заново.
-  function applyLiteMode(on) {
-    on = !!on;
-    document.documentElement.classList.toggle('lite', on);
+  // ======================= Full / Medium / Lite: режимы liquid-glass =======================
+  // Full — полный liquid-glass (по умолчанию); Medium и Lite снимают контроллеры
+  // библиотеки (капля и преломление панели, стеклянные переключатели) — остаётся
+  // статичное оформление из styles.css. Переключатель в правом верхнем углу
+  // каждого раздела; выбор можно перетягивать пальцем между тремя капсулами.
+  function applyLiteMode() {
+    const lite = !!(state && state.prefs && state.prefs.lite);
+    const medium = !lite && !!(state && state.prefs && state.prefs.medium);
+    const full = !lite && !medium;
+    const root = document.documentElement.classList;
+    root.toggle('full', full);
+    root.toggle('lite', lite);
+    root.toggle('medium', medium);
+    const glassOff = lite || medium;
+    root.toggle('no-glass', glassOff || !window.LiquidGlass);
     const lg = window.LiquidGlass;
     if (lg && lg.glass) {
       $$('[data-glass]').forEach((el) => {
         try {
-          if (on) {
+          if (glassOff) {
             if (typeof lg.glass.remove === 'function') lg.glass.remove(el);
           } else if (typeof lg.glass.get === 'function' && !lg.glass.get(el)) {
             lg.glass(el);
@@ -3135,19 +3515,111 @@
       });
     }
     syncLiteButtons();
+    if (mapOpen) requestAnimationFrame(() => { refreshMapGlass(); });
   }
   function syncLiteButtons() {
-    const on = !!(state && state.prefs && state.prefs.lite);
-    const title = on ? 'Lite включён — вернуть эффекты Liquid Glass' : 'Lite — выключить эффекты Liquid Glass';
+    const lite = !!(state && state.prefs && state.prefs.lite);
+    const medium = !lite && !!(state && state.prefs && state.prefs.medium);
+    const full = !lite && !medium;
+    const liteTitle = lite ? 'Lite включён — вернуть эффекты Liquid Glass' : 'Lite — выключить эффекты Liquid Glass';
     els.liteBtns.forEach((b) => {
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.title = title;
+      b.setAttribute('aria-pressed', lite ? 'true' : 'false');
+      b.title = liteTitle;
+    });
+    if (els.mediumBtns) els.mediumBtns.forEach((b) => {
+      b.setAttribute('aria-pressed', medium ? 'true' : 'false');
+      b.title = medium ? 'Medium включён — вернуть эффекты Liquid Glass' : 'Medium — без эффектов Liquid Glass';
+    });
+    if (els.fullBtns) els.fullBtns.forEach((b) => {
+      b.setAttribute('aria-pressed', full ? 'true' : 'false');
+      b.title = full ? 'Full включён — эффекты Liquid Glass включены' : 'Full — включить эффекты Liquid Glass';
     });
   }
   function setLiteMode(on) {
     state.prefs.lite = !!on;
-    applyLiteMode(state.prefs.lite);
+    if (state.prefs.lite) state.prefs.medium = false;
+    applyLiteMode();
     saveState();
+  }
+  function setMediumMode(on) {
+    state.prefs.medium = !!on;
+    if (state.prefs.medium) state.prefs.lite = false;
+    applyLiteMode();
+    saveState();
+  }
+  function setFullMode() {
+    if (!state.prefs.lite && !state.prefs.medium) { syncLiteButtons(); return; }
+    state.prefs.lite = false;
+    state.prefs.medium = false;
+    applyLiteMode();
+    saveState();
+  }
+  // Перетягивание выбора между «Full», «Medium» и «Lite»: палец/мышь ведут капсулу,
+  // режим переключается, как только указатель оказывается над другой кнопкой.
+  function wireModeSeg(seg) {
+    if (!seg) return;
+    let active = false, moved = false, sx = 0, sy = 0, downBtn = null;
+    const btnAt = (x, y) => {
+      const el = document.elementFromPoint(x, y);
+      if (!el || !el.closest) return null;
+      const b = el.closest('.mode-btn');
+      return b && seg.contains(b) ? b : null;
+    };
+    const applyBtn = (b) => {
+      if (!b) return;
+      if (b.classList.contains('full-btn')) { if (state.prefs.lite || state.prefs.medium) setFullMode(); }
+      else if (b.classList.contains('medium-btn')) { if (!state.prefs.medium) setMediumMode(true); }
+      else if (b.classList.contains('lite-btn')) { if (!state.prefs.lite) setLiteMode(true); }
+    };
+    const toggleBtn = (b) => {
+      if (!b) return;
+      if (b.classList.contains('full-btn')) setFullMode();
+      else if (b.classList.contains('medium-btn')) setMediumMode(!state.prefs.medium);
+      else setLiteMode(!state.prefs.lite);
+    };
+    seg.addEventListener('pointerdown', (e) => {
+      if (typeof e.button === 'number' && e.button !== 0) return;
+      active = true; moved = false; sx = e.clientX; sy = e.clientY;
+      // setPointerCapture перенаправляет click на сам seg, поэтому нажатую кнопку
+      // запоминаем сразу и обрабатываем короткий тап в pointerup.
+      const t = e.target && e.target.closest ? e.target.closest('.mode-btn') : null;
+      downBtn = t && seg.contains(t) ? t : null;
+      seg.dataset.dragClick = '';
+      try { seg.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    seg.addEventListener('pointermove', (e) => {
+      if (!active) return;
+      if (!moved && Math.hypot(e.clientX - sx, e.clientY - sy) > 6) moved = true;
+      if (!moved) return;
+      const b = btnAt(e.clientX, e.clientY);
+      if (b) { applyBtn(b); seg.dataset.dragClick = '1'; }
+    });
+    const finish = (e) => {
+      if (!active) return;
+      const wasMoved = moved;
+      const btn = downBtn;
+      active = false; downBtn = null;
+      if (e && e.type === 'pointercancel') { seg.dataset.dragClick = '1'; return; }
+      if (!wasMoved && btn) {
+        toggleBtn(btn);
+        seg.dataset.dragClick = '1';
+      }
+    };
+    seg.addEventListener('pointerup', finish);
+    seg.addEventListener('pointercancel', finish);
+    seg.addEventListener('click', (e) => {
+      if (seg.dataset.dragClick === '1') {
+        seg.dataset.dragClick = '';
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      // клавиатурная активация (Enter/Space) без pointer-событий
+      const t = e.target;
+      const b = t && t.closest ? t.closest('.mode-btn') : null;
+      if (!b || !seg.contains(b)) return;
+      toggleBtn(b);
+    });
   }
 
   function wireMapEvents() {
@@ -3169,12 +3641,17 @@
 
     // страница 2: мои карты
     els.mapNewBtn.addEventListener('click', newDraft);
+    if (els.planAddRoute) els.planAddRoute.addEventListener('click', () => {
+      newDraft();
+      toast('Поставьте метки и нажмите «Сохранить» — маршрут появится в плане');
+    });
     els.mapGenerateBtn.addEventListener('click', onGenerateClick);
     els.mapsList.addEventListener('click', (e) => {
       const t = e.target;
       if (!t || typeof t.closest !== 'function') return;
       const card = t.closest('.saved-map');
       if (!card) return;
+      if (t.closest('.saved-map-del')) { e.preventDefault(); deleteSavedMap(card.dataset.mapId); return; }
       if (t.closest('.saved-map-edit')) { e.preventDefault(); startRenameMap(card); return; }
       if (t.closest('.saved-map-main')) openSavedMap(card.dataset.mapId);
     });
@@ -3198,7 +3675,11 @@
       if (card) { e.preventDefault(); openSavedMap(card.dataset.mapId); }
     });
     els.planMaps.addEventListener('change', (e) => {
-      const inp = e.target && e.target.closest ? e.target.closest('.plan-date') : null;
+      const t = e.target;
+      if (!t || typeof t.closest !== 'function') return;
+      const tinp = t.closest('.plan-time');
+      if (tinp) { setPlanTimeForMap(tinp.dataset.mapId, tinp.value); return; }
+      const inp = t.closest('.plan-date');
       if (inp) setPlanForMap(inp.dataset.mapId, inp.value);
     });
 
@@ -3215,8 +3696,19 @@
       const b = e.target && e.target.closest ? e.target.closest('.trash-opt[data-trash]') : null;
       if (b) setMapPref('trashView', b.dataset.trash);
     });
+    if (els.mapShapeSeg) els.mapShapeSeg.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('.seg-btn[data-shape]') : null;
+      if (b) setMapPref('markerShape', b.dataset.shape);
+    });
+    if (els.glowInputs) els.glowInputs.forEach((inp) => {
+      inp.addEventListener('input', () => setMapPref(glowKeyOf(inp), inp.value));
+      inp.addEventListener('change', () => setMapPref(glowKeyOf(inp), inp.value));
+    });
     bindSwitch(els.swMaptime, (on) => setMapPref('showTime', on));
     bindSwitch(els.swMapheading, (on) => setMapPref('showHeading', on));
+    bindSwitch(els.swEl, (on) => setMapPref('elOn', on));
+    bindSwitch(els.swPaper, (on) => setMapPref('paperOn', on));
+    bindSwitch(els.swMapautosave, (on) => setMapPref('autoSave', on));
 
     // поле ввода подписи
     els.mapLabelInput.addEventListener('keydown', (e) => {
@@ -3224,6 +3716,14 @@
       else if (e.key === 'Escape' || e.key === 'Esc') { e.preventDefault(); e.stopPropagation(); cancelLabelEditor(); }
     });
     els.mapLabelInput.addEventListener('blur', () => { if (mapRt.editor) commitLabelEditor(); });
+
+    // поворот карты двумя пальцами (зум остаётся за Leaflet)
+    if (els.mapCanvas) {
+      els.mapCanvas.addEventListener('touchstart', onMapTouchStart, { passive: true, capture: true });
+      els.mapCanvas.addEventListener('touchmove', onMapTouchMove, { passive: false, capture: true });
+      els.mapCanvas.addEventListener('touchend', onMapTouchEnd, { passive: true, capture: true });
+      els.mapCanvas.addEventListener('touchcancel', onMapTouchEnd, { passive: true, capture: true });
+    }
 
     // изменение размера окна / экранной клавиатуры
     window.addEventListener('resize', () => {
@@ -3239,7 +3739,7 @@
   function wireEvents() {
     if (wired) return;
     wired = true;
-    els.liteBtns.forEach((b) => b.addEventListener('click', () => { setLiteMode(!state.prefs.lite); }));
+    els.modeSegs.forEach(wireModeSeg);
     els.searchBtn.addEventListener('click', () => { runSearch(); });
     els.sortBtn.addEventListener('click', (e) => { e.stopPropagation(); togglePanel('sort'); });
     els.sortPanel.addEventListener('click', (e) => {
