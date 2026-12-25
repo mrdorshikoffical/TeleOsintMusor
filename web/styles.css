@@ -1686,7 +1686,16 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
 .set-card-special .set-note { margin: 10px 0 0; }
 
 /* Тип карты: liquid-glass сегмент-контрол (data-glass="tabs") с квадратными
-   скруглёнными превью-фрагментами реальных тайлов (при офлайне — градиент). */
+   скруглёнными превью-фрагментами реальных тайлов (при офлайне — градиент).
+   Фон карточки — мягкий сине-тёплый градиент: именно его преломляют и
+   закручивают по краям шейдеры стекла (на ровном тёмном фоне преломление
+   не видно), поэтому стекло сегмента читается и в настройках. */
+.set-card-base {
+  background:
+    radial-gradient(115% 155% at 4% 0%, rgba(88, 132, 255, .32) 0%, rgba(88, 132, 255, 0) 56%),
+    radial-gradient(115% 155% at 98% 100%, rgba(255, 148, 72, .25) 0%, rgba(255, 148, 72, 0) 56%),
+    var(--panel);
+}
 .seg {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1696,40 +1705,40 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
   border-radius: 999px;
   background: rgba(22, 22, 26, .56);
   box-shadow: 0 12px 30px rgba(0, 0, 0, .35);
-  --glass-tint: rgba(10, 10, 14, .46);
+  --glass-tint: rgba(10, 10, 14, .28);
   --glass-tone: dark;
   --glass-accent: #ffffff;
   --glass-blur: 1.2;
-  --glass-saturate: 2;
+  --glass-saturate: 2.1;
   --glass-contrast: 1.08;
-  --glass-bright: 1.02;
-  --glass-bezel: 18;
-  --glass-depth: 16;
-  --glass-gap: 7;
-  --glass-ior: 1.9;
+  --glass-bright: 1.04;
+  --glass-bezel: 24;
+  --glass-depth: 24;
+  --glass-gap: 12;
+  --glass-ior: 1.95;
   --glass-profile: drop;
-  --glass-rainbow: 2.8;
-  --glass-zoom: 1.13;
+  --glass-rainbow: 4.6;
+  --glass-zoom: 1.2;
   --glass-rim: 1;
   --glass-shine: 0;
   --glass-glow: 0;
   --glass-shade: 0;
   --glass-back: 0;
   --glass-side: 0;
-  --glass-pill: rgba(255, 255, 255, .12);
-  --glass-drop-zoom: 1.16;
+  --glass-pill: rgba(255, 255, 255, .15);
+  --glass-drop-zoom: 1.18;
   --glass-drop-speed: 17.6;
-  --glass-drop-grow: .13;
+  --glass-drop-grow: .14;
   --glass-drop-wide: 1.3;
-  --glass-drop-veil: .52;
+  --glass-drop-veil: .5;
   --glass-drop-frost: 1;
-  --glass-drop-rainbow: 3.2;
+  --glass-drop-rainbow: 4;
   --glass-drop-rush: 3.4;
   --glass-drop-glint: .65;
-  --glass-drop-bezel: 13;
-  --glass-drop-depth: 9;
-  --glass-drop-gap: 5;
-  --glass-drop-ior: 1.9;
+  --glass-drop-bezel: 15;
+  --glass-drop-depth: 12;
+  --glass-drop-gap: 7;
+  --glass-drop-ior: 1.95;
   --glass-drop-profile: drop;
   --glass-drop-smear: 1.05;
   --glass-drop-fine: 1;
@@ -1774,6 +1783,7 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
 .seg-thumb-dark { background: linear-gradient(135deg, #3d424d 0%, #1c2027 48%, #0a0b0e 100%); }
 .seg-thumb-light { background: linear-gradient(135deg, #ffffff 0%, #e4e7eb 52%, #c2c8d0 100%); }
 .seg-thumb-sat { background: linear-gradient(135deg, #7da65d 0%, #35633f 42%, #274b63 72%, #8d7c5c 100%); }
+:is(.no-glass, .lite) .set-card-base { background: var(--panel); }
 :is(.no-glass, .lite) .seg { background: rgba(255, 255, 255, .06); box-shadow: none; }
 :is(.no-glass, .lite) .seg-btn[aria-selected="true"] { background: var(--white); color: var(--black); }
 
