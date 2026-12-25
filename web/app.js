@@ -1786,7 +1786,11 @@
       for (const it of baseItems) {
         const la = it && it.lat, lo = it && it.lon;
         if (typeof la !== 'number' || typeof lo !== 'number' || !isFinite(la) || !isFinite(lo)) continue;
-        if (view !== 'none' && trashVisibleOf(it, view)) arr.push([la, lo]);
+        if (view === 'none') continue;
+        const visible = trashVisibleOf(it, view);
+        if (visible) arr.push([la, lo]);
+        // спец-отметки (электроника/макулатура) — только среди тех мусорок, что видны в выбранном режиме
+        if (!visible) continue;
         const kind = specialBinKind(it);
         if (kind === 'el') { if (p.elOn) el.push([la, lo]); }
         else if (kind === 'paper') { if (p.paperOn) paper.push([la, lo]); }

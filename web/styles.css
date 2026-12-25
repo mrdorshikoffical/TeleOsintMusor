@@ -1631,8 +1631,9 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
 .swatch[aria-pressed="true"] svg { opacity: 1; transform: none; }
 .swatch:active { transform: scale(.9); }
 
-/* Символ метки: 5 равных сегментов-иконок */
-.seg-shapes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Символ метки: 5 равных сегментов-иконок (селектор сильнее .seg, иначе
+   более позднее правило .seg с repeat(3, ...) перекрывает сетку) */
+.seg.seg-shapes { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .seg-shapes .seg-btn { height: 44px; padding: 0; }
 .seg-shapes .seg-btn svg { width: 20px; height: 20px; display: block; }
 .seg-shapes .seg-btn[aria-selected="true"] { color: #fff; }
@@ -1801,7 +1802,8 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
 .trash-opt:active { transform: scale(.985); }
 .trash-opt[aria-pressed="true"] { background: var(--white); color: var(--black); }
 
-.set-card-toggles { padding: 4px 14px 4px 20px; }
+/* Каждый переключатель — в своей ячейке-карточке */
+.set-card-toggle { padding: 4px 14px 4px 20px; }
 .set-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; padding: 10px 0; }
 .set-toggle + .set-toggle { margin-top: 0; }
 .set-toggle-title { color: var(--text); font-size: 14px; font-weight: 550; letter-spacing: -0.01em; line-height: 1.32; }
@@ -2059,7 +2061,7 @@ body.map-open .toast { bottom: calc(152px + var(--safe-b)); z-index: 95; }
   .plan-badge { width: 44px; height: 44px; }
   .plan-map-row { padding: 11px 10px 11px 16px; border-radius: 20px; }
   .set-card { padding: 13px 14px 14px; border-radius: 22px; }
-  .set-card-toggles { padding: 3px 10px 3px 16px; }
+  .set-card-toggle { padding: 3px 10px 3px 16px; }
   .set-toggle-title { font-size: 13.5px; }
   .set-toggle .switch { --glass-scale: .82; }
   .set-card-color { padding: 12px 14px 13px; }
